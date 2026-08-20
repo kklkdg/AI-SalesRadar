@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SalesRadar Design System — 极简蓝调（Apple 变体）</title>
+<style>
+/* ============================================
+   SalesRadar Design System
+   Style: Minimal Blue (Apple Variant)
+   Tech: Python 3.11 + Streamlit
+   ============================================ */
+
+/* ---------- 1. CSS Design Tokens ---------- */
+:root {
+  /* Brand Colors */
+  --sr-primary: #007AFF;
+  --sr-primary-hover: #0051D5;
+  --sr-primary-active: #0040AB;
+  --sr-primary-light: #E6F1FB;
+  --sr-query-blue: #3B82F6;
+  --sr-analysis-green: #10B981;
+
+  /* Backgrounds */
+  --sr-bg-page: #F5F5F7;
+  --sr-bg-card: #FFFFFF;
+  --sr-bg-hover: #F5F5F7;
+  --sr-bg-ai: #F5F5F7;
+
+  /* Borders */
+  --sr-border: #E5E5EA;
+  --sr-border-focus: #007AFF;
+
+  /* Text */
+  --sr-text-primary: #1D1D1F;
+  --sr-text-secondary: #6E6E73;
+  --sr-text-tertiary: #AEAEB2;
+
+  /* Semantic */
+  --sr-success: #34C759;
+  --sr-warning: #FF9500;
+  --sr-error: #FF3B30;
+  --sr-info: #007AFF;
+
+  /* Semantic Backgrounds (light) */
+  --sr-success-bg: #E8F8F0;
+  --sr-warning-bg: #FFF3E8;
+  --sr-error-bg: #FFEEF0;
+  --sr-info-bg: #E6F1FB;
+
+  /* Category Tags (8 colors) */
+  --sr-tag-blue: #3B82F6;
+  --sr-tag-blue-bg: #EBF5FF;
+  --sr-tag-green: #10B981;
+  --sr-tag-green-bg: #E8F8F0;
+  --sr-tag-orange: #FF9500;
+  --sr-tag-orange-bg: #FFF3E8;
+  --sr-tag-purple: #7C5CFC;
+  --sr-tag-purple-bg: #F3EEFF;
+  --sr-tag-pink: #EC4899;
+  --sr-tag-pink-bg: #FFEEF4;
+  --sr-tag-cyan: #06B6D4;
+  --sr-tag-cyan-bg: #E8FAFF;
+  --sr-tag-amber: #F59E0B;
+  --sr-tag-amber-bg: #FFF8E8;
+  --sr-tag-indigo: #6366F1;
+  --sr-tag-indigo-bg: #EEF2FF;
+
+  /* Spacing (8px grid) */
+  --sr-space-xs: 4px;
+  --sr-space-sm: 8px;
+  --sr-space-md: 12px;
+  --sr-space-lg: 16px;
+  --sr-space-xl: 24px;
+  --sr-space-2xl: 32px;
+
+  /* Border Radius */
+  --sr-radius-tag: 6px;
+  --sr-radius-btn: 8px;
+  --sr-radius-card: 12px;
+  --sr-radius-panel: 16px;
+  --sr-radius-circle: 50%;
+
+  /* Typography */
+  --sr-font-family: 'PingFang SC', 'DingTalk JinBuTi', -apple-system, 'SF Pro Display', sans-serif;
+  --sr-font-mono: 'SF Mono', 'Fira Code', monospace;
+
+  /* Font Sizes */
+  --sr-text-h1: 28px;
+  --sr-text-h2: 20px;
+  --sr-text-h3: 16px;
+  --sr-text-body: 14px;
+  --sr-text-caption: 12px;
+  --sr-text-label: 11px;
+
+  /* Font Weights */
+  --sr-weight-regular: 400;
+  --sr-weight-medium: 500;
+  --sr-weight-semibold: 600;
+
+  /* Line Heights */
+  --sr-lh-tight: 1.3;
+  --sr-lh-normal: 1.5;
+  --sr-lh-relaxed: 1.6;
+
+  /* Border */
+  --sr-border-width: 0.5px;
+  --sr-border-focus-width: 1px;
+
+  /* Layout */
+  --sr-nav-height: 48px;
+  --sr-sidebar-width: 200px;
+  --sr-sidebar-collapsed: 48px;
+  --sr-content-max-width: 1280px;
+
+  /* Chart Colors (Plotly colorway) */
+  --sr-chart-1: #007AFF;
+  --sr-chart-2: #10B981;
+  --sr-chart-3: #FF9500;
+  --sr-chart-4: #7C5CFC;
+  --sr-chart-5: #EC4899;
+}
+
+/* ---------- 2. Base Reset ---------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sr-font-family);
+  font-size: var(--sr-text-body);
+  font-weight: var(--sr-weight-regular);
+  line-height: var(--sr-lh-relaxed);
+  color: var(--sr-text-primary);
+  background: var(--sr-bg-page);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 3. Typography ---------- */
+h1 { font-size: var(--sr-text-h1); font-weight: var(--sr-weight-semibold); line-height: var(--sr-lh-tight); }
+h2 { font-size: var(--sr-text-h2); font-weight: var(--sr-weight-semibold); line-height: 1.4; }
+h3 { font-size: var(--sr-text-h3); font-weight: var(--sr-weight-medium); line-height: 1.5; }
+p { font-size: var(--sr-text-body); line-height: var(--sr-lh-relaxed); }
+caption, .caption { font-size: var(--sr-text-caption); color: var(--sr-text-secondary); }
+.label { font-size: var(--sr-text-label); font-weight: var(--sr-weight-medium); color: var(--sr-text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ---------- 4. Buttons ---------- */
+.sr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sr-space-xs);
+  font-family: var(--sr-font-family);
+  font-size: var(--sr-text-body);
+  font-weight: var(--sr-weight-medium);
+  padding: var(--sr-space-sm) var(--sr-space-lg);
+  border-radius: var(--sr-radius-btn);
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  white-space: nowrap;
+}
+
+.sr-btn-primary { background: var(--sr-primary); color: #fff; }
+.sr-btn-primary:hover { background: var(--sr-primary-hover); }
+.sr-btn-primary:active { background: var(--sr-primary-active); }
+
+.sr-btn-secondary { background: var(--sr-bg-card); color: var(--sr-text-primary); border: var(--sr-border-width) solid var(--sr-border); }
+.sr-btn-secondary:hover { background: var(--sr-bg-hover); }
+
+.sr-btn-ghost { background: transparent; color: var(--sr-primary); border: var(--sr-border-width) solid var(--sr-primary); }
+.sr-btn-ghost:hover { background: var(--sr-primary-light); }
+
+.sr-btn-danger { background: var(--sr-error); color: #fff; }
+.sr-btn-danger:hover { background: #D63026; }
+
+.sr-btn:disabled { background: var(--sr-border); color: var(--sr-text-tertiary); cursor: not-allowed; }
+
+.sr-btn-sm { font-size: var(--sr-text-caption); padding: 6px var(--sr-space-md); }
+.sr-btn-lg { font-size: var(--sr-text-h3); padding: 10px var(--sr-space-xl); }
+
+/* ---------- 5. Cards ---------- */
+.sr-card {
+  background: var(--sr-bg-card);
+  border: var(--sr-border-width) solid var(--sr-border);
+  border-radius: var(--sr-radius-card);
+  padding: var(--sr-space-lg);
+}
+
+.sr-card-title { font-size: var(--sr-text-body); font-weight: var(--sr-weight-semibold); color: var(--sr-text-primary); margin-bottom: var(--sr-space-xs); }
+.sr-card-meta { font-size: var(--sr-text-caption); color: var(--sr-text-secondary); margin-bottom: var(--sr-space-md); }
+.sr-card-body { font-size: var(--sr-text-body); color: var(--sr-text-primary); line-height: var(--sr-lh-relaxed); margin-bottom: var(--sr-space-md); }
+
+.sr-card-ai {
+  background: var(--sr-bg-ai);
+  border-radius: var(--sr-radius-btn);
+  padding: var(--sr-space-md);
+  margin-bottom: var(--sr-space-md);
+}
+.sr-card-ai-title { font-size: var(--sr-text-label); font-weight: var(--sr-weight-medium); color: var(--sr-analysis-green); margin-bottom: var(--sr-space-xs); }
+.sr-card-ai-body { font-size: var(--sr-text-caption); color: var(--sr-text-secondary); line-height: 1.5; }
+
+/* ---------- 6. Inputs ---------- */
+.sr-input-group { display: flex; flex-direction: column; gap: var(--sr-space-xs); }
+.sr-input-label { font-size: var(--sr-text-caption); color: var(--sr-text-secondary); font-weight: var(--sr-weight-medium); }
+
+.sr-input {
+  display: flex;
+  align-items: center;
+  background: var(--sr-bg-card);
+  border: var(--sr-border-width) solid var(--sr-border);
+  border-radius: var(--sr-radius-btn);
+  padding: 0 var(--sr-space-md);
+  height: 36px;
+  transition: border-color 0.15s, border-width 0.15s;
+}
+.sr-input:focus-within { border-color: var(--sr-border-focus); border-width: var(--sr-border-focus-width); }
+.sr-input-error { border-color: var(--sr-error); }
+
+.sr-input input {
+  border: none; outline: none;
+  font-size: var(--sr-text-body);
+  color: var(--sr-text-primary);
+  background: transparent;
+  width: 100%;
+  font-family: var(--sr-font-family);
+}
+.sr-input input::placeholder { color: var(--sr-text-tertiary); }
+
+.sr-input-hint { font-size: var(--sr-text-label); color: var(--sr-text-tertiary); }
+.sr-input-error-text { font-size: var(--sr-text-label); color: var(--sr-error); }
+
+/* AI Query Input (special) */
+.sr-input-ai {
+  background: var(--sr-bg-card);
+  border: 1px solid var(--sr-query-blue);
+  border-radius: var(--sr-radius-btn);
+  padding: var(--sr-space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--sr-space-sm);
+}
+
+/* ---------- 7. Tags ---------- */
+.sr-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sr-space-xs);
+  padding: 3px 10px;
+  border-radius: var(--sr-radius-tag);
+  font-size: var(--sr-text-caption);
+  font-weight: var(--sr-weight-medium);
+}
+
+.sr-tag-success { background: var(--sr-success-bg); color: var(--sr-success); }
+.sr-tag-warning { background: var(--sr-warning-bg); color: var(--sr-warning); }
+.sr-tag-error { background: var(--sr-error-bg); color: var(--sr-error); }
+.sr-tag-info { background: var(--sr-info-bg); color: var(--sr-info); }
+.sr-tag-neutral { background: var(--sr-bg-hover); color: var(--sr-text-secondary); }
+
+/* ---------- 8. Layout ---------- */
+.sr-page { background: var(--sr-bg-page); min-height: 100vh; }
+
+.sr-navbar {
+  background: var(--sr-bg-card);
+  border-bottom: var(--sr-border-width) solid var(--sr-border);
+  height: var(--sr-nav-height);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sr-space-xl);
+  gap: var(--sr-space-2xl);
+}
+
+.sr-logo { font-size: var(--sr-text-h3); font-weight: var(--sr-weight-semibold); color: var(--sr-primary); }
+.sr-nav-item { font-size: var(--sr-text-body); color: var(--sr-text-secondary); cursor: pointer; position: relative; padding: var(--sr-space-xs) 0; }
+.sr-nav-item.active { color: var(--sr-primary); font-weight: var(--sr-weight-medium); }
+.sr-nav-item.active::after { content: ''; position: absolute; bottom: -14px; left: 0; right: 0; height: 2px; background: var(--sr-primary); border-radius: 1px; }
+
+.sr-content { display: flex; min-height: calc(100vh - var(--sr-nav-height)); }
+
+.sr-sidebar {
+  width: var(--sr-sidebar-width);
+  flex-shrink: 0;
+  background: var(--sr-bg-card);
+  border-right: var(--sr-border-width) solid var(--sr-border);
+  padding: var(--sr-space-lg) var(--sr-space-md);
+}
+
+.sr-sidebar-item {
+  font-size: var(--sr-text-body);
+  color: var(--sr-text-secondary);
+  padding: 7px 10px;
+  border-radius: var(--sr-radius-tag);
+  margin-bottom: 2px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sr-sidebar-item.active { background: var(--sr-primary); color: #fff; }
+.sr-sidebar-item .count { font-size: var(--sr-text-label); opacity: 0.7; }
+
+.sr-main { flex: 1; padding: var(--sr-space-lg); max-width: var(--sr-content-max-width); }
+
+/* ---------- 9. Chat Components ---------- */
+.sr-chat-user {
+  align-self: flex-end;
+  background: var(--sr-info-bg);
+  color: var(--sr-text-primary);
+  padding: var(--sr-space-sm) var(--sr-space-md);
+  border-radius: var(--sr-radius-card);
+  font-size: var(--sr-text-body);
+  max-width: 70%;
+}
+
+.sr-chat-ai {
+  align-self: flex-start;
+  background: var(--sr-bg-hover);
+  padding: var(--sr-space-md);
+  border-radius: var(--sr-radius-card);
+  font-size: var(--sr-text-body);
+  max-width: 80%;
+  border-left: 2px solid var(--sr-analysis-green);
+}
+
+/* ---------- 10. Responsive ---------- */
+@media (max-width: 640px) {
+  .sr-content { flex-direction: column; }
+  .sr-sidebar { width: 100%; border-right: none; border-bottom: var(--sr-border-width) solid var(--sr-border); }
+  .sr-cards-grid { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .sr-sidebar { width: var(--sr-sidebar-collapsed); }
+  .sr-cards-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1025px) {
+  .sr-cards-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ---------- 11. Utility ---------- */
+.sr-text-primary { color: var(--sr-text-primary); }
+.sr-text-secondary { color: var(--sr-text-secondary); }
+.sr-text-tertiary { color: var(--sr-text-tertiary); }
+.sr-mt-xs { margin-top: var(--sr-space-xs); }
+.sr-mt-sm { margin-top: var(--sr-space-sm); }
+.sr-mt-md { margin-top: var(--sr-space-md); }
+.sr-mt-lg { margin-top: var(--sr-space-lg); }
+.sr-mt-xl { margin-top: var(--sr-space-xl); }
+.sr-mt-2xl { margin-top: var(--sr-space-2xl); }
+</style>
+
+<style>
+/* ---------- Documentation Styles ---------- */
+.doc-wrap { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+.doc-h1 { font-size: 28px; font-weight: 600; color: #1D1D1F; margin-bottom: 4px; }
+.doc-sub { font-size: 14px; color: #6E6E73; margin-bottom: 32px; }
+.doc-sec { margin-bottom: 40px; }
+.doc-sec-h { font-size: 20px; font-weight: 600; color: #1D1D1F; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 0.5px solid #E5E5EA; }
+.doc-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
+.doc-tbl th { text-align: left; padding: 8px 12px; color: #6E6E73; font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 0.5px solid #E5E5EA; background: #F5F5F7; }
+.doc-tbl td { padding: 8px 12px; border-bottom: 0.5px solid #E5E5EA; color: #1D1D1F; }
+.doc-tbl code { font-family: 'SF Mono', monospace; font-size: 12px; color: #007AFF; }
+.doc-code { background: #F5F5F7; border: 0.5px solid #E5E5EA; border-radius: 8px; padding: 16px; font-family: 'SF Mono', monospace; font-size: 12px; color: #1D1D1F; line-height: 1.6; overflow-x: auto; margin: 12px 0; white-space: pre; }
+.doc-note { background: #E6F1FB; border-left: 2px solid #007AFF; border-radius: 0 8px 8px 0; padding: 12px 16px; font-size: 13px; color: #1D1D1F; margin: 12px 0; }
+.doc-demo { background: #F5F5F7; border: 0.5px solid #E5E5EA; border-radius: 12px; padding: 16px; margin: 12px 0; }
+</style>
+</head>
+<body>
+
+<div class="doc-wrap">
+
+<h1 class="doc-h1">SalesRadar Design System</h1>
+<p class="doc-sub">极简蓝调（Apple 变体） | Python 3.11 + Streamlit | 2026-08-19</p>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">1. 色彩规范</h2>
+<table class="doc-tbl">
+<tr><th>Token</th><th>变量名</th><th>色值</th><th>用途</th></tr>
+<tr><td>主色</td><td><code>--sr-primary</code></td><td><code>#007AFF</code></td><td>主按钮、选中态、链接、进度条</td></tr>
+<tr><td>查询区标识</td><td><code>--sr-query-blue</code></td><td><code>#3B82F6</code></td><td>用户提问区、问数输入框边框</td></tr>
+<tr><td>解析区标识</td><td><code>--sr-analysis-green</code></td><td><code>#10B981</code></td><td>AI回复区、分析结论、智能洞察</td></tr>
+<tr><td>页面背景</td><td><code>--sr-bg-page</code></td><td><code>#F5F5F7</code></td><td>全局背景</td></tr>
+<tr><td>卡片表面</td><td><code>--sr-bg-card</code></td><td><code>#FFFFFF</code></td><td>卡片、弹窗、输入框背景</td></tr>
+<tr><td>边框</td><td><code>--sr-border</code></td><td><code>#E5E5EA</code></td><td>0.5px 细线分隔、卡片边框</td></tr>
+<tr><td>文字主</td><td><code>--sr-text-primary</code></td><td><code>#1D1D1F</code></td><td>标题、正文、数据数字</td></tr>
+<tr><td>文字次</td><td><code>--sr-text-secondary</code></td><td><code>#6E6E73</code></td><td>副标题、标签、表头</td></tr>
+<tr><td>文字辅</td><td><code>--sr-text-tertiary</code></td><td><code>#AEAEB2</code></td><td>占位符、时间戳、禁用态</td></tr>
+<tr><td>成功</td><td><code>--sr-success</code></td><td><code>#34C759</code></td><td>解析完成、操作成功</td></tr>
+<tr><td>警告</td><td><code>--sr-warning</code></td><td><code>#FF9500</code></td><td>解析中、数据质量警告</td></tr>
+<tr><td>错误</td><td><code>--sr-error</code></td><td><code>#FF3B30</code></td><td>解析失败、数据异常</td></tr>
+</table>
+
+<h3 style="font-size:16px;font-weight:500;margin:20px 0 10px">数据集分类标签 8 色</h3>
+<table class="doc-tbl">
+<tr><th>名称</th><th>文字色</th><th>背景色</th><th>默认用途</th></tr>
+<tr><td>蓝</td><td><code>#3B82F6</code></td><td><code>#EBF5FF</code></td><td>销售数据</td></tr>
+<tr><td>绿</td><td><code>#10B981</code></td><td><code>#E8F8F0</code></td><td>客户数据</td></tr>
+<tr><td>橙</td><td><code>#FF9500</code></td><td><code>#FFF3E8</code></td><td>产品数据</td></tr>
+<tr><td>紫</td><td><code>#7C5CFC</code></td><td><code>#F3EEFF</code></td><td>区域数据</td></tr>
+<tr><td>粉</td><td><code>#EC4899</code></td><td><code>#FFEEF4</code></td><td>营销数据</td></tr>
+<tr><td>青</td><td><code>#06B6D4</code></td><td><code>#E8FAFF</code></td><td>渠道数据</td></tr>
+<tr><td>琥珀</td><td><code>#F59E0B</code></td><td><code>#FFF8E8</code></td><td>财务数据</td></tr>
+<tr><td>靛蓝</td><td><code>#6366F1</code></td><td><code>#EEF2FF</code></td><td>自定义</td></tr>
+</table>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">2. 字体规范</h2>
+<table class="doc-tbl">
+<tr><th>层级</th><th>字号</th><th>字重</th><th>行高</th><th>用途</th></tr>
+<tr><td>H1</td><td>28px</td><td>600</td><td>1.3</td><td>页面主标题</td></tr>
+<tr><td>H2</td><td>20px</td><td>600</td><td>1.4</td><td>区块标题</td></tr>
+<tr><td>H3</td><td>16px</td><td>500</td><td>1.5</td><td>卡片标题、小节标题</td></tr>
+<tr><td>Body</td><td>14px</td><td>400</td><td>1.6</td><td>正文、数据内容</td></tr>
+<tr><td>Caption</td><td>12px</td><td>400</td><td>1.5</td><td>辅助说明、元数据</td></tr>
+<tr><td>Label</td><td>11px</td><td>500</td><td>1.4</td><td>标签、表头（大写）</td></tr>
+</table>
+<div class="doc-note">字体族：<code>'PingFang SC', 'DingTalk JinBuTi', -apple-system, 'SF Pro Display', sans-serif</code>。PingFang SC 为 macOS/iOS 首选，钉钉进步体为 Windows 回退。</div>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">3. 间距规范（8px 栅格）</h2>
+<table class="doc-tbl">
+<tr><th>Token</th><th>变量名</th><th>值</th><th>用途</th></tr>
+<tr><td>xs</td><td><code>--sr-space-xs</code></td><td>4px</td><td>图标文字间距、标签内间距</td></tr>
+<tr><td>sm</td><td><code>--sr-space-sm</code></td><td>8px</td><td>按钮内间距、紧凑行间距</td></tr>
+<tr><td>md</td><td><code>--sr-space-md</code></td><td>12px</td><td>卡片内 padding、表单间距</td></tr>
+<tr><td>lg</td><td><code>--sr-space-lg</code></td><td>16px</td><td>卡片间距、模块内边距</td></tr>
+<tr><td>xl</td><td><code>--sr-space-xl</code></td><td>24px</td><td>模块间距、区块边距</td></tr>
+<tr><td>2xl</td><td><code>--sr-space-2xl</code></td><td>32px</td><td>页面主区域边距</td></tr>
+</table>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">4. 圆角规范</h2>
+<table class="doc-tbl">
+<tr><th>Token</th><th>变量名</th><th>值</th><th>用途</th></tr>
+<tr><td>标签</td><td><code>--sr-radius-tag</code></td><td>6px</td><td>状态标签、分类标签</td></tr>
+<tr><td>按钮/输入</td><td><code>--sr-radius-btn</code></td><td>8px</td><td>按钮、输入框、下拉框</td></tr>
+<tr><td>卡片</td><td><code>--sr-radius-card</code></td><td>12px</td><td>数据卡片、面板、弹窗</td></tr>
+<tr><td>大面板</td><td><code>--sr-radius-panel</code></td><td>16px</td><td>看板画布、报告容器</td></tr>
+<tr><td>圆形</td><td><code>--sr-radius-circle</code></td><td>50%</td><td>头像、图标容器、状态点</td></tr>
+</table>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">5. 组件规范</h2>
+
+<h3 style="font-size:16px;font-weight:500;margin:20px 0 10px">5.1 按钮</h3>
+<div class="doc-demo">
+<button class="sr-btn sr-btn-primary">导入数据</button>
+&nbsp;
+<button class="sr-btn sr-btn-secondary">导出</button>
+&nbsp;
+<button class="sr-btn sr-btn-ghost">数据处理</button>
+&nbsp;
+<button class="sr-btn sr-btn-danger">删除</button>
+&nbsp;
+<button class="sr-btn sr-btn-sm sr-btn-secondary">编辑</button>
+</div>
+<table class="doc-tbl">
+<tr><th>类型</th><th>背景</th><th>文字</th><th>边框</th><th>圆角</th></tr>
+<tr><td>主按钮</td><td><code>#007AFF</code></td><td><code>#FFF</code></td><td>无</td><td>8px</td></tr>
+<tr><td>次按钮</td><td><code>#FFF</code></td><td><code>#1D1D1F</code></td><td>0.5px <code>#E5E5EA</code></td><td>8px</td></tr>
+<tr><td>线框按钮</td><td>透明</td><td><code>#007AFF</code></td><td>0.5px <code>#007AFF</code></td><td>8px</td></tr>
+<tr><td>危险按钮</td><td><code>#FF3B30</code></td><td><code>#FFF</code></td><td>无</td><td>8px</td></tr>
+</table>
+<p style="font-size:12px;color:#6E6E73">尺寸：sm (12px/6px 12px) | 默认 (14px/8px 16px) | lg (16px/10px 24px)</p>
+
+<h3 style="font-size:16px;font-weight:500;margin:20px 0 10px">5.2 数据卡片</h3>
+<div class="doc-demo" style="max-width:360px">
+<div class="sr-card">
+<p class="sr-card-title">华东区7月销售明细</p>
+<p class="sr-card-meta">来源：手动上传 · 出处：2026年7月华东销售.xlsx · 单位：¥</p>
+<p class="sr-card-body">共 1,247 条记录，覆盖 15 个产品线，总销售额 ¥3,284,500</p>
+<div class="sr-card-ai">
+<p class="sr-card-ai-title">AI 解析</p>
+<p class="sr-card-ai-body">字段已识别：日期/区域/产品/销售额/客户ID。数据质量评分：92分。</p>
+</div>
+<div style="display:flex;gap:8px">
+<button class="sr-btn sr-btn-ghost sr-btn-sm">编辑</button>
+<button class="sr-btn sr-btn-secondary sr-btn-sm">删除</button>
+</div>
+</div>
+</div>
+
+<h3 style="font-size:16px;font-weight:500;margin:20px 0 10px">5.3 输入框</h3>
+<div class="doc-demo">
+<div class="sr-input-group" style="max-width:360px">
+<label class="sr-input-label">数据集名称</label>
+<div class="sr-input">
+<input placeholder="请输入数据集名称" value="华东区7月销售明细">
+</div>
+<span class="sr-input-hint">支持中英文，最多50个字符</span>
+</div>
+</div>
+<p style="font-size:12px;color:#6E6E73;margin-top:8px">默认边框 0.5px #E5E5EA | 聚焦边框 1px #007AFF | 错误边框 0.5px #FF3B30 | 高度 36px | 圆角 8px</p>
+
+<h3 style="font-size:16px;font-weight:500;margin:20px 0 10px">5.4 AI 问数输入框（特殊）</h3>
+<div class="doc-demo">
+<div class="sr-input-ai" style="max-width:500px">
+<input placeholder="用中文提问，如「上月华东区销售额是多少」" style="border:none;outline:none;font-size:14px;background:transparent;width:100%;font-family:inherit">
+<button class="sr-btn sr-btn-primary sr-btn-sm">发送</button>
+</div>
+</div>
+<p style="font-size:12px;color:#6E6E73">边框 1px #3B82F6（数据查询区标识色）| 内嵌发送按钮 | 圆角 8px</p>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">6. 页面布局规范</h2>
+<table class="doc-tbl">
+<tr><th>区域</th><th>尺寸</th><th>说明</th></tr>
+<tr><td>顶部导航</td><td>高度 48px</td><td>白底 + 0.5px 底边框，Logo + 导航项 + 右侧信息</td></tr>
+<tr><td>左侧栏</td><td>宽度 200px（可折叠至 48px）</td><td>白底 + 0.5px 右边框，数据分类列表</td></tr>
+<tr><td>主内容区</td><td>flex: 1，最大宽度 1280px</td><td>工具栏 + 卡片网格 / 对话区</td></tr>
+<tr><td>内容内边距</td><td>16px</td><td>主内容区四周 padding</td></tr>
+<tr><td>卡片间距</td><td>12px gap</td><td>卡片网格列间距</td></tr>
+</table>
+
+<h3 style="font-size:16px;font-weight:500;margin:20px 0 10px">AI 对话区特殊规范</h3>
+<table class="doc-tbl">
+<tr><th>元素</th><th>样式</th><th>说明</th></tr>
+<tr><td>用户消息</td><td>背景 #E6F1FB，圆角 12px，右对齐</td><td>最大宽度 70%</td></tr>
+<tr><td>AI 回复</td><td>背景 #F5F5F7，左边框 2px #10B981，圆角 12px，左对齐</td><td>最大宽度 80%</td></tr>
+<tr><td>输入框</td><td>边框 1px #3B82F6，圆角 8px</td><td>内嵌发送按钮</td></tr>
+</table>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">7. 响应式规范</h2>
+<table class="doc-tbl">
+<tr><th>断点</th><th>范围</th><th>布局调整</th></tr>
+<tr><td>Mobile</td><td>&lt; 640px</td><td>单栏堆叠，侧栏抽屉式，导航底部 Tab，卡片 1 列</td></tr>
+<tr><td>Tablet</td><td>640px - 1024px</td><td>双栏，侧栏可折叠，卡片 2 列，工具栏换行</td></tr>
+<tr><td>Desktop</td><td>1024px - 1440px</td><td>三栏完整布局，侧栏固定，卡片 3 列（推荐）</td></tr>
+</table>
+<div class="doc-note">Streamlit 默认响应式布局已较好，主要需通过 CSS 覆盖处理：侧栏折叠行为、卡片网格列数、工具栏换行。</div>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">8. Streamlit 适配 CSS</h2>
+<p style="font-size:13px;color:#6E6E73;margin-bottom:12px">将以下 CSS 通过 <code>st.markdown('&lt;style&gt;...&lt;/style&gt;', unsafe_allow_html=True)</code> 注入 Streamlit 应用：</p>
+<div class="doc-code">/* Streamlit CSS Override for SalesRadar Design System */
+
+/* Page background */
+.stApp {
+  background-color: #F5F5F7;
+  font-family: 'PingFang SC', 'DingTalk JinBuTi', -apple-system, sans-serif;
+}
+
+/* Primary buttons */
+.stButton > button {
+  background-color: #007AFF;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 14px;
+  padding: 8px 16px;
+}
+.stButton > button:hover {
+  background-color: #0051D5;
+  color: #FFFFFF;
+}
+
+/* Secondary buttons (outlined) */
+.stButton > button[kind="secondary"] {
+  background-color: #FFFFFF;
+  color: #1D1D1F;
+  border: 0.5px solid #E5E5EA;
+  border-radius: 8px;
+}
+
+/* Cards / containers */
+.stContainer {
+  background-color: #FFFFFF;
+  border: 0.5px solid #E5E5EA;
+  border-radius: 12px;
+  padding: 16px;
+}
+
+/* Sidebar */
+.css-1d391kg {
+  background-color: #FFFFFF;
+  border-right: 0.5px solid #E5E5EA;
+}
+
+/* Input fields */
+.stTextInput > div > div > input {
+  border: 0.5px solid #E5E5EA;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.stTextInput > div > div > input:focus {
+  border-color: #007AFF;
+  border-width: 1px;
+}
+
+/* Chat messages */
+.stChatMessage[data-testid="stChatMessage"]:has(img[alt="user"]) {
+  border-left: 2px solid #3B82F6;
+}
+.stChatMessage[data-testid="stChatMessage"]:has(img[alt="assistant"]) {
+  border-left: 2px solid #10B981;
+}
+
+/* Chat input */
+.stChatInput > div > div {
+  border: 1px solid #3B82F6;
+  border-radius: 8px;
+}
+
+/* Headings */
+h1 { font-size: 28px; font-weight: 600; color: #1D1D1F; }
+h2 { font-size: 20px; font-weight: 600; color: #1D1D1F; }
+h3 { font-size: 16px; font-weight: 500; color: #1D1D1F; }
+
+/* Plotly chart colors */
+.chart-colorway {
+  colorway: ['#007AFF', '#10B981', '#FF9500', '#7C5CFC', '#EC4899'];
+}</div>
+</div>
+
+<div class="doc-sec">
+<h2 class="doc-sec-h">9. 图标规范</h2>
+<table class="doc-tbl">
+<tr><th>类型</th><th>尺寸</th><th>线宽</th><th>风格</th></tr>
+<tr><td>导航图标</td><td>20px</td><td>1.5px</td><td>线框（outline）</td></tr>
+<tr><td>内容图标</td><td>16px</td><td>1.5px</td><td>线框（outline）</td></tr>
+<tr><td>按钮图标</td><td>14px</td><td>1.5px</td><td>线框（outline）</td></tr>
+</table>
+<div class="doc-note">推荐图标库：Lucide Icons (https://lucide.dev) 或 Feather Icons。统一使用 stroke-linecap: round, stroke-linejoin: round。</div>
+</div>
+
+</div>
+
+</body>
+</html>

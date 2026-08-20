@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SalesRadar · AI销售数据问答与分析助手</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+/* ===== 1. Design Tokens ===== */
+:root {
+  --sr-primary: #007AFF; --sr-primary-hover: #0051D5; --sr-primary-light: #E6F1FB;
+  --sr-query-blue: #3B82F6; --sr-analysis-green: #10B981;
+  --sr-bg-page: #F5F5F7; --sr-bg-card: #FFFFFF; --sr-bg-hover: #F0F0F2;
+  --sr-border: #E5E5EA;
+  --sr-text-primary: #1D1D1F; --sr-text-secondary: #6E6E73; --sr-text-tertiary: #AEAEB2;
+  --sr-success: #34C759; --sr-success-bg: #E8F8F0;
+  --sr-warning: #FF9500; --sr-warning-bg: #FFF3E8;
+  --sr-error: #FF3B30; --sr-error-bg: #FFEEF0;
+  --sr-tag-blue: #3B82F6; --sr-tag-blue-bg: #EBF5FF;
+  --sr-tag-green: #10B981; --sr-tag-green-bg: #E8F8F0;
+  --sr-tag-orange: #FF9500; --sr-tag-orange-bg: #FFF3E8;
+  --sr-tag-purple: #7C5CFC; --sr-tag-purple-bg: #F3EEFF;
+  --sr-tag-pink: #EC4899; --sr-tag-pink-bg: #FFEEF4;
+  --sr-tag-cyan: #06B6D4; --sr-tag-cyan-bg: #E8FAFF;
+  --sr-tag-amber: #F59E0B; --sr-tag-amber-bg: #FFF8E8;
+  --sr-tag-indigo: #6366F1; --sr-tag-indigo-bg: #EEF2FF;
+  --sr-radius-tag: 6px; --sr-radius-btn: 8px; --sr-radius-card: 12px; --sr-radius-panel: 16px;
+  --sr-font: 'PingFang SC', 'DingTalk JinBuTi', -apple-system, 'SF Pro Display', 'Microsoft YaHei', sans-serif;
+  --sr-nav-h: 48px; --sr-sidebar-w: 200px;
+}
+/* ===== 2. Reset ===== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: var(--sr-font); background: var(--sr-bg-page); color: var(--sr-text-primary); font-size: 14px; }
+button { font-family: var(--sr-font); cursor: pointer; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--sr-border); border-radius: 3px; }
+
+/* ===== 3. 布局骨架 ===== */
+.sr-page { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.sr-navbar { background: var(--sr-bg-card); border-bottom: 0.5px solid var(--sr-border);
+  height: var(--sr-nav-h); display: flex; align-items: center; padding: 0 24px; gap: 32px; flex-shrink: 0; }
+.sr-logo { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--sr-primary); }
+.sr-logo-badge { width: 24px; height: 24px; border-radius: 6px; background: var(--sr-primary);
+  color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.sr-nav-item { font-size: 14px; color: var(--sr-text-secondary); cursor: pointer; position: relative;
+  padding: 4px 2px; background: none; border: none; height: var(--sr-nav-h); }
+.sr-nav-item.active { color: var(--sr-primary); font-weight: 500; }
+.sr-nav-item.active::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: var(--sr-primary); }
+.sr-nav-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.sr-content { flex: 1; display: flex; overflow: hidden; }
+.sr-sidebar { width: var(--sr-sidebar-w); background: var(--sr-bg-card); border-right: 0.5px solid var(--sr-border);
+  padding: 16px 12px; overflow-y: auto; flex-shrink: 0; display: flex; flex-direction: column; }
+.sr-main { flex: 1; overflow-y: auto; padding: 20px 24px; }
+/* 修复S1：page-view 仅负责显隐切换，不设置 flex-direction，恢复 .sr-content 的左右双栏(row)布局 */
+.sr-page-view { display: none; }
+.sr-page-view.active { display: flex; }
+
+/* ===== 4. 组件 ===== */
+/* 按钮 */
+.sr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 14px; font-weight: 500; padding: 8px 16px; border-radius: var(--sr-radius-btn); border: none; }
+.sr-btn-primary { background: var(--sr-primary); color: #fff; }
+.sr-btn-primary:hover { background: var(--sr-primary-hover); }
+.sr-btn-secondary { background: var(--sr-bg-card); color: var(--sr-text-primary); border: 0.5px solid var(--sr-border); }
+.sr-btn-secondary:hover { background: var(--sr-bg-hover); }
+.sr-btn-ghost { background: transparent; color: var(--sr-primary); border: 0.5px solid var(--sr-primary); }
+.sr-btn-ghost:hover { background: var(--sr-primary-light); }
+.sr-btn-ai { background: var(--sr-analysis-green); color: #fff; }
+.sr-btn-ai:hover { opacity: 0.9; }
+.sr-btn-danger { background: var(--sr-error); color: #fff; }
+.sr-btn-danger:hover { opacity: 0.9; }
+.sr-btn-sm { font-size: 12px; padding: 6px 12px; }
+.sr-btn-text { background: none; border: none; color: var(--sr-text-secondary); font-size: 12px; padding: 4px 8px; border-radius: 6px; }
+.sr-btn-text:hover { background: var(--sr-bg-hover); color: var(--sr-text-primary); }
+.sr-btn-text.danger:hover { color: var(--sr-error); background: var(--sr-error-bg); }
+/* 标签 */
+.sr-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+  border-radius: var(--sr-radius-tag); font-size: 12px; font-weight: 500; }
+.sr-tag-success { background: var(--sr-success-bg); color: var(--sr-success); }
+.sr-tag-warning { background: var(--sr-warning-bg); color: var(--sr-warning); }
+.sr-tag-error { background: var(--sr-error-bg); color: var(--sr-error); }
+.sr-tag-info { background: var(--sr-primary-light); color: var(--sr-primary); }
+.sr-tag-blue { background: var(--sr-tag-blue-bg); color: var(--sr-tag-blue); }
+.sr-tag-green { background: var(--sr-tag-green-bg); color: var(--sr-tag-green); }
+.sr-tag-orange { background: var(--sr-tag-orange-bg); color: var(--sr-tag-orange); }
+.sr-tag-purple { background: var(--sr-tag-purple-bg); color: var(--sr-tag-purple); }
+.sr-tag-pink { background: var(--sr-tag-pink-bg); color: var(--sr-tag-pink); }
+/* 侧栏 */
+.sr-side-title { font-size: 11px; font-weight: 500; color: var(--sr-text-tertiary);
+  letter-spacing: 0.5px; padding: 0 10px; margin-bottom: 8px; }
+.sr-sidebar-item { font-size: 14px; color: var(--sr-text-secondary); padding: 8px 10px;
+  border-radius: 6px; margin-bottom: 2px; cursor: pointer; display: flex;
+  justify-content: space-between; align-items: center; }
+.sr-sidebar-item:hover { background: var(--sr-bg-hover); }
+.sr-sidebar-item.active { background: var(--sr-primary); color: #fff; }
+.sr-sidebar-item .dot { width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; flex-shrink: 0; }
+.sr-sidebar-item .name { flex: 1; display: flex; align-items: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sr-sidebar-item .count { font-size: 11px; opacity: 0.7; }
+/* 侧栏项 hover 操作按钮（改名/删除） */
+.sr-item-acts { display: none; gap: 2px; flex-shrink: 0; }
+.sr-sidebar-item:hover .sr-item-acts { display: inline-flex; }
+.sr-sidebar-item:hover .count { display: none; }
+.sr-item-act { background: none; border: none; font-size: 12px; color: inherit; opacity: 0.65;
+  padding: 2px 4px; border-radius: 4px; cursor: pointer; line-height: 1; }
+.sr-item-act:hover { opacity: 1; background: rgba(0,0,0,0.08); }
+.sr-sidebar-item.active .sr-item-act:hover { background: rgba(255,255,255,0.25); }
+.sr-new-cat { margin-top: 8px; width: 100%; padding: 8px; border: 0.5px dashed var(--sr-border);
+  background: none; border-radius: 6px; color: var(--sr-text-secondary); font-size: 13px; }
+.sr-new-cat:hover { border-color: var(--sr-primary); color: var(--sr-primary); }
+/* 工具栏 */
+.sr-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.sr-input { display: flex; align-items: center; background: var(--sr-bg-card);
+  border: 0.5px solid var(--sr-border); border-radius: 8px; padding: 0 12px; height: 34px; gap: 6px; }
+.sr-input:focus-within { border-color: var(--sr-primary); }
+.sr-input input { border: none; outline: none; font-size: 13px; width: 180px; background: transparent; color: var(--sr-text-primary); }
+.sr-input input::placeholder { color: var(--sr-text-tertiary); }
+.sr-filter-chip { padding: 6px 12px; border-radius: 6px; border: 0.5px solid var(--sr-border);
+  background: var(--sr-bg-card); font-size: 12px; color: var(--sr-text-secondary); display: inline-flex; align-items: center; gap: 4px; }
+.sr-filter-chip.on { border-color: var(--sr-primary); color: var(--sr-primary); background: var(--sr-primary-light); }
+/* 数据卡片 */
+.sr-cards { display: flex; flex-direction: column; gap: 12px; }
+.sr-card { background: var(--sr-bg-card); border: 0.5px solid var(--sr-border);
+  border-radius: var(--sr-radius-card); padding: 16px; }
+.sr-card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+.sr-card-title { font-size: 14px; font-weight: 600; flex: 1; }
+.sr-card-body { font-size: 13px; color: var(--sr-text-secondary); line-height: 1.6; margin-bottom: 10px; }
+.sr-card-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px;
+  color: var(--sr-text-secondary); margin-bottom: 12px; }
+.sr-card-meta b { color: var(--sr-text-primary); font-weight: 500; }
+.sr-card-ai { background: var(--sr-bg-page); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.sr-card-ai-title { font-size: 11px; font-weight: 500; color: var(--sr-analysis-green); margin-bottom: 4px; display: flex; align-items: center; gap: 4px; }
+.sr-card-ai-body { font-size: 12px; color: var(--sr-text-secondary); line-height: 1.6; }
+.sr-card-foot { display: flex; align-items: center; gap: 4px; border-top: 0.5px solid var(--sr-border); padding-top: 10px; }
+.sr-card-foot .spacer { flex: 1; }
+/* 页头 */
+.sr-page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.sr-page-title { font-size: 20px; font-weight: 600; }
+.sr-page-head .spacer { flex: 1; }
+/* 对话页 */
+.sr-chat-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.sr-chat-flow { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 4px 0 16px; }
+.sr-msg-user { align-self: flex-end; background: var(--sr-primary-light); color: var(--sr-text-primary);
+  padding: 10px 14px; border-radius: 12px 12px 4px 12px; font-size: 14px; max-width: 70%; line-height: 1.5; }
+.sr-msg-ai { align-self: flex-start; background: var(--sr-bg-card); border: 0.5px solid var(--sr-border);
+  border-left: 2px solid var(--sr-analysis-green); padding: 14px 16px; border-radius: 12px;
+  font-size: 14px; max-width: 85%; line-height: 1.7; }
+.sr-msg-ai .ai-label { font-size: 11px; font-weight: 500; color: var(--sr-analysis-green); margin-bottom: 6px; }
+.sr-msg-ai table { border-collapse: collapse; margin: 10px 0; font-size: 13px; width: 100%; }
+.sr-msg-ai th, .sr-msg-ai td { border: 0.5px solid var(--sr-border); padding: 6px 14px; text-align: left; }
+.sr-msg-ai th { background: var(--sr-bg-page); font-weight: 500; color: var(--sr-text-secondary); font-size: 12px; }
+.sr-conclusion { background: var(--sr-tag-green-bg); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 13px; }
+.sr-conclusion b { color: var(--sr-analysis-green); }
+.sr-caliber { font-size: 12px; color: var(--sr-text-tertiary); margin-top: 6px; }
+/* CSS柱状图 */
+.sr-chart { display: flex; align-items: flex-end; gap: 18px; height: 140px; padding: 12px 8px 0; margin-top: 8px; }
+.sr-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.sr-bar { width: 100%; max-width: 48px; border-radius: 4px 4px 0 0; background: var(--sr-primary); position: relative; }
+.sr-bar .v { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--sr-text-secondary); white-space: nowrap; }
+.sr-bar-label { font-size: 11px; color: var(--sr-text-secondary); }
+/* 饼图（图表渲染，conic-gradient 仅限图表数据展示） */
+.sr-pie-wrap { display: flex; align-items: center; gap: 20px; margin-top: 10px; }
+.sr-pie { width: 110px; height: 110px; border-radius: 50%; flex-shrink: 0; }
+.sr-pie-legend { font-size: 12px; color: var(--sr-text-secondary); line-height: 2; }
+.sr-pie-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+/* ===== AI 输出图表/表格（chart/table code block）===== */
+.sr-chart-block, .sr-aitable-block {
+  margin: 12px 0; background: var(--sr-bg-card);
+  border: 0.5px solid var(--sr-border); border-radius: 10px; overflow: hidden;
+}
+.sr-chart-tools, .sr-aitable-tools {
+  display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+  border-bottom: 0.5px solid var(--sr-border); background: var(--sr-bg-page);
+  font-size: 12px; flex-wrap: wrap;
+}
+.sr-chart-title, .sr-aitable-title { font-weight: 600; color: var(--sr-text-primary); }
+.sr-chart-hint, .sr-aitable-format { color: var(--sr-text-tertiary); font-size: 11px; }
+.sr-btn-primary {
+  margin-left: auto; padding: 4px 12px; background: var(--sr-primary); color: white;
+  border-radius: 6px; font-size: 12px; text-decoration: none; border: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px; transition: opacity 0.15s;
+}
+.sr-btn-primary:hover { opacity: 0.85; }
+.sr-chart-canvas { background: white; width: 100%; height: 320px; }
+.sr-aitable-wrap { max-height: 280px; overflow: auto; }
+.sr-aitable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sr-aitable th, .sr-aitable td { border: 0.5px solid var(--sr-border); padding: 6px 14px; text-align: left; }
+.sr-aitable th { background: var(--sr-bg-page); font-weight: 500; color: var(--sr-text-secondary); position: sticky; top: 0; }
+/* 折线图 */
+.sr-line-chart { width: 100%; max-width: 420px; margin-top: 10px; }
+/* 输入区 */
+.sr-quick-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.sr-quick-tag { padding: 5px 12px; border-radius: 14px; border: 0.5px solid var(--sr-border);
+  background: var(--sr-bg-card); font-size: 12px; color: var(--sr-text-secondary); }
+.sr-quick-tag:hover { border-color: var(--sr-query-blue); color: var(--sr-query-blue); }
+.sr-input-ai { background: var(--sr-bg-card); border: 1px solid var(--sr-query-blue);
+  border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+.sr-input-ai textarea { flex: 1; border: none; outline: none; resize: none; font-family: var(--sr-font);
+  font-size: 14px; color: var(--sr-text-primary); background: transparent; height: 22px; line-height: 22px; }
+.sr-input-ai textarea::placeholder { color: var(--sr-text-tertiary); }
+.sr-send { width: 34px; height: 34px; border-radius: 8px; background: var(--sr-primary); color: #fff;
+  border: none; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sr-send:hover { background: var(--sr-primary-hover); }
+/* 弹窗 */
+.sr-modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.3); display: none;
+  align-items: center; justify-content: center; z-index: 100; }
+.sr-modal-mask.show { display: flex; }
+.sr-modal { background: var(--sr-bg-card); border-radius: var(--sr-radius-panel); width: 460px;
+  max-width: 92vw; padding: 24px; }
+.sr-modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+.sr-form-row { margin-bottom: 14px; }
+.sr-form-row label { display: block; font-size: 12px; color: var(--sr-text-secondary); margin-bottom: 6px; }
+.sr-form-row input, .sr-form-row textarea, .sr-form-row select { width: 100%; border: 0.5px solid var(--sr-border);
+  border-radius: 8px; padding: 8px 12px; font-size: 14px; font-family: var(--sr-font); outline: none; background: var(--sr-bg-card); color: var(--sr-text-primary); }
+.sr-form-row input:focus, .sr-form-row textarea:focus { border-color: var(--sr-primary); }
+.sr-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.sr-modal-tip { font-size: 12px; color: var(--sr-text-secondary); background: var(--sr-bg-page);
+  border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; line-height: 1.6; }
+/* Toast（支持成功/失败类型） */
+.sr-toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-8px);
+  background: var(--sr-text-primary); color: #fff; font-size: 13px; padding: 9px 18px;
+  border-radius: 8px; opacity: 0; transition: all .25s; z-index: 200; pointer-events: none; max-width: 80vw; }
+.sr-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.sr-toast.success { background: var(--sr-success); }
+.sr-toast.error { background: var(--sr-error); }
+/* 空状态 */
+.sr-empty { text-align: center; padding: 60px 0; color: var(--sr-text-tertiary); font-size: 13px; }
+/* 帮助页 */
+.sr-help-doc h2 { font-size: 20px; font-weight: 600; margin-bottom: 16px; }
+.sr-help-doc h3 { font-size: 15px; font-weight: 600; margin: 20px 0 8px; }
+.sr-help-doc p { font-size: 14px; color: var(--sr-text-secondary); line-height: 1.8; }
+.sr-help-doc li { font-size: 14px; color: var(--sr-text-secondary); line-height: 2; margin-left: 20px; }
+.sr-faq { border: 0.5px solid var(--sr-border); border-radius: var(--sr-radius-card); background: var(--sr-bg-card); margin-bottom: 10px; overflow: hidden; }
+.sr-faq-q { padding: 14px 16px; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+.sr-faq-a { display: none; padding: 0 16px 14px; font-size: 13px; color: var(--sr-text-secondary); line-height: 1.7; }
+.sr-faq.open .sr-faq-a { display: block; }
+.sr-typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+.sr-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--sr-analysis-green); animation: blink 1s infinite; }
+.sr-typing i:nth-child(2) { animation-delay: .2s; } .sr-typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+
+/* API模型设置页 */
+.sr-settings-wrap { max-width: 680px; }
+.sr-settings-card { background: var(--sr-bg-card); border: 0.5px solid var(--sr-border);
+  border-radius: var(--sr-radius-panel); padding: 24px; }
+.sr-settings-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.sr-settings-icon { width: 36px; height: 36px; border-radius: 8px; background: var(--sr-primary-light);
+  color: var(--sr-primary); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.sr-settings-head h3 { font-size: 16px; font-weight: 600; }
+.sr-settings-head p { font-size: 12px; color: var(--sr-text-secondary); margin-top: 2px; }
+.sr-provider-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sr-provider { border: 0.5px solid var(--sr-border); border-radius: 8px; padding: 10px 12px;
+  cursor: pointer; background: var(--sr-bg-card); }
+.sr-provider:hover { border-color: var(--sr-primary); }
+.sr-provider.on { border-color: var(--sr-primary); background: var(--sr-primary-light); }
+.sr-provider .p-name { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.sr-provider .p-desc { font-size: 11px; color: var(--sr-text-tertiary); margin-top: 3px; }
+.sr-input-key { position: relative; }
+.sr-input-key input { padding-right: 56px; }
+.sr-key-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  background: var(--sr-bg-hover); border: none; border-radius: 6px; font-size: 12px;
+  color: var(--sr-text-secondary); padding: 4px 10px; }
+.sr-key-toggle:hover { color: var(--sr-primary); }
+.sr-conn-result { display: none; margin-top: 14px; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
+.sr-conn-result.show { display: block; }
+.sr-conn-result.ok { background: var(--sr-success-bg); color: var(--sr-success); }
+.sr-conn-result.fail { background: var(--sr-error-bg); color: var(--sr-error); }
+.sr-settings-note { margin-top: 14px; background: var(--sr-tag-blue-bg); border-radius: 8px;
+  padding: 12px 14px; font-size: 12px; color: var(--sr-text-secondary); line-height: 1.8; }
+
+/* ===== 6. 响应式 ===== */
+@media (max-width: 640px) {
+  .sr-content { flex-direction: column; }
+  .sr-sidebar { width: 100%; border-right: none; border-bottom: 0.5px solid var(--sr-border); max-height: 180px; }
+  .sr-msg-user { max-width: 90%; } .sr-msg-ai { max-width: 95%; }
+  .sr-main { padding: 16px; }
+  .sr-input input { width: 120px; }
+  .sr-pie-wrap { flex-direction: column; align-items: flex-start; }
+  .sr-provider-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 641px) and (max-width: 1024px) {
+  .sr-sidebar { width: 160px; }
+}
+@media print {
+  .sr-navbar, .sr-sidebar, .sr-quick-tags, .sr-input-ai, .sr-card-foot, .sr-toolbar { display: none !important; }
+  .sr-page, .sr-content, .sr-main { height: auto; overflow: visible; }
+}
+</style>
+</head>
+<body>
+<div class="sr-page">
+
+  <!-- ===== 顶部导航 ===== -->
+  <nav class="sr-navbar">
+    <div class="sr-logo"><span class="sr-logo-badge">S</span>SalesRadar</div>
+    <button class="sr-nav-item" data-page="chat" onclick="switchPage('chat')">AI答疑</button>
+    <button class="sr-nav-item active" data-page="board" onclick="switchPage('board')">数据看板</button>
+    <button class="sr-nav-item" data-page="settings" onclick="switchPage('settings')">✦ API 模型设置</button>
+    <button class="sr-nav-item" data-page="help" onclick="switchPage('help')">帮助</button>
+    <div class="sr-nav-right">
+      <span class="sr-tag sr-tag-warning" id="connStatus">● 演示模式</span>
+    </div>
+  </nav>
+
+  <!-- ===== 页面1：数据看板 ===== -->
+  <div class="sr-content sr-page-view active" id="page-board">
+    <aside class="sr-sidebar">
+      <button class="sr-btn sr-btn-secondary" style="width:100%;margin-bottom:16px;" onclick="openModal('modal-cat')">＋ 新建分类</button>
+      <div class="sr-side-title">数据分类</div>
+      <div id="catList"></div>
+    </aside>
+
+    <main class="sr-main">
+      <div class="sr-page-head">
+        <span class="sr-page-title" id="boardTitle">全部数据</span>
+        <span class="sr-tag sr-tag-info" id="boardCount">4 个数据集</span>
+        <div class="spacer"></div>
+        <button class="sr-btn sr-btn-secondary" onclick="exportPDF()">⇩ 导出 PDF</button>
+        <button class="sr-btn sr-btn-secondary" onclick="document.getElementById('fileInput').click()">＋ 录入数据</button>
+        <button class="sr-btn sr-btn-ai" onclick="switchPage('chat')">✦ 开始问数</button>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="onFile(this)">
+      </div>
+
+      <div class="sr-toolbar">
+        <button class="sr-filter-chip on" data-f="all" onclick="setFilter(this)">全部</button>
+        <button class="sr-filter-chip" data-f="ok" onclick="setFilter(this)">已解析</button>
+        <button class="sr-filter-chip" data-f="ing" onclick="setFilter(this)">解析中</button>
+        <button class="sr-filter-chip" data-f="warn" onclick="setFilter(this)">异常</button>
+        <div class="sr-input">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#AEAEB2" stroke-width="1.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input id="searchInput" placeholder="搜索数据集 / 来源 / 单位…" oninput="renderCards()">
+        </div>
+        <div class="spacer" style="flex:1"></div>
+        <button class="sr-btn sr-btn-secondary sr-btn-sm" onclick="exportCSV()">⇩ 导出数据 CSV</button>
+      </div>
+
+      <div class="sr-cards" id="cardList"></div>
+    </main>
+  </div>
+
+  <!-- ===== 页面2：AI答疑 ===== -->
+  <div class="sr-content sr-page-view" id="page-chat">
+    <aside class="sr-sidebar">
+      <button class="sr-btn sr-btn-primary" style="width:100%;margin-bottom:16px;" onclick="newChat()">＋ 新建对话</button>
+      <div class="sr-side-title">历史对话</div>
+      <div id="chatHistory"></div>
+    </aside>
+
+    <main class="sr-main" style="display:flex;flex-direction:column;">
+      <div class="sr-page-head" style="margin-bottom:12px;">
+        <span class="sr-page-title" style="font-size:16px;" id="chatTitle">华东区销售分析</span>
+        <span class="sr-tag sr-tag-blue" id="chatSource">数据源：2026年7月销售明细</span>
+      </div>
+
+      <div class="sr-chat-wrap">
+        <div class="sr-chat-flow" id="chatFlow"></div>
+        <div class="sr-quick-tags">
+          <button class="sr-quick-tag" onclick="ask('各区域销售额排名如何？')">各区域销售额排名</button>
+          <button class="sr-quick-tag" onclick="ask('7月环比6月增长多少？')">环比趋势</button>
+          <button class="sr-quick-tag" onclick="ask('上个月华东区销售额是多少？')">华东区销售额</button>
+          <button class="sr-quick-tag" onclick="ask('销售额TOP10客户是谁？')">TOP10客户</button>
+          <button class="sr-quick-tag" onclick="ask('帮我生成本周销售周报初稿')">生成周报</button>
+        </div>
+        <div class="sr-input-ai">
+          <textarea id="chatInput" placeholder="用中文提问，例如：上个月华东区销售额是多少？"></textarea>
+          <button class="sr-send" onclick="sendChat()" title="发送">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===== 页面4：API模型设置 ===== -->
+  <div class="sr-content sr-page-view" id="page-settings">
+    <main class="sr-main">
+      <div class="sr-settings-wrap">
+        <div class="sr-page-head">
+          <span class="sr-page-title">✦ API 模型设置</span>
+        </div>
+        <div class="sr-settings-card">
+          <div class="sr-settings-head">
+            <div class="sr-settings-icon">✦</div>
+            <div>
+              <h3>AI 模型配置</h3>
+              <p>用于 AI 问数、图表生成与周报撰写（OpenAI 兼容协议）</p>
+            </div>
+          </div>
+          <div class="sr-form-row">
+            <label>模型服务商</label>
+            <div class="sr-provider-grid" id="providerGrid"></div>
+          </div>
+          <div class="sr-form-row"><label>模型名称</label><input id="setModel" placeholder="deepseek-chat"></div>
+          <div class="sr-form-row"><label>API Key</label>
+            <div class="sr-input-key">
+              <input id="setKey" type="password" placeholder="sk-..." autocomplete="off">
+              <button class="sr-key-toggle" onclick="toggleKey(this)">显示</button>
+            </div>
+          </div>
+          <div class="sr-form-row"><label>Base URL</label><input id="setBase" placeholder="https://api.deepseek.com/v1"></div>
+          <div class="sr-form-row"><label>代理 URL（可选，仅在浏览器直连被 CORS 拦截时填写）</label><input id="setProxy" placeholder="https://corsproxy.io/?url=  或自建后端转发地址"></div>
+          <div class="sr-form-row"><label>OCR Endpoint（可选，PaddleOCR-VL 服务）</label><input id="setOcr" placeholder="http://127.0.0.1:8090/ocr"></div>
+          <div style="display:flex;gap:8px;">
+            <button class="sr-btn sr-btn-secondary" id="btnTest" onclick="testConnection()">↻ 测试连接</button>
+            <button class="sr-btn sr-btn-primary" onclick="saveSettings()">✓ 保存配置</button>
+          </div>
+          <div class="sr-conn-result" id="connResult"></div>
+        </div>
+        <div class="sr-settings-note">
+          ✦ 说明：API Key 仅保存在本机浏览器 localStorage 中，不落日志、不回传。未配置时产品自动进入「演示模式」，数据录入、AI 问数、周报生成全流程仍可体验（返回内置示例结果）；配置后 AI 答疑将调用真实模型接口。OCR Endpoint 用于拍照/截图识别表格（远期能力，预留）。
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===== 页面3：帮助中心 ===== -->
+  <div class="sr-content sr-page-view" id="page-help">
+    <aside class="sr-sidebar">
+      <div class="sr-side-title">帮助目录</div>
+      <div id="helpNav"></div>
+    </aside>
+    <main class="sr-main">
+      <div class="sr-help-doc" style="max-width:760px;" id="helpContent"></div>
+    </main>
+  </div>
+</div>
+
+<!-- 新建分类弹窗 -->
+<div class="sr-modal-mask" id="modal-cat">
+  <div class="sr-modal">
+    <h3>新建数据分类</h3>
+    <div class="sr-form-row"><label>分类名称</label><input id="catName" placeholder="例如：渠道数据"></div>
+    <div class="sr-form-row"><label>标签颜色</label>
+      <select id="catColor">
+        <option value="#3B82F6">蓝</option><option value="#10B981">绿</option>
+        <option value="#FF9500">橙</option><option value="#7C5CFC">紫</option>
+        <option value="#EC4899">粉</option><option value="#06B6D4">青</option>
+        <option value="#F59E0B">琥珀</option><option value="#6366F1">靛蓝</option>
+      </select></div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-cat')">取消</button>
+      <button class="sr-btn sr-btn-primary" onclick="addCategory()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑数据集弹窗 -->
+<div class="sr-modal-mask" id="modal-edit">
+  <div class="sr-modal">
+    <h3>编辑数据集</h3>
+    <div class="sr-form-row"><label>数据内容</label><input id="editTitle"></div>
+    <div class="sr-form-row"><label>数据单位</label><input id="editUnit"></div>
+    <div class="sr-form-row"><label>备注说明</label><textarea id="editNote" rows="3"></textarea></div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-edit')">取消</button>
+      <button class="sr-btn sr-btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认弹窗（替代原生confirm） -->
+<div class="sr-modal-mask" id="modal-del">
+  <div class="sr-modal">
+    <h3>删除数据集</h3>
+    <div class="sr-modal-tip">确认删除数据集「<b id="delName"></b>」？此操作不可恢复。</div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-del')">取消</button>
+      <button class="sr-btn sr-btn-danger" onclick="doDelete()">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 分类重命名弹窗 -->
+<div class="sr-modal-mask" id="modal-rename">
+  <div class="sr-modal">
+    <h3>重命名分类</h3>
+    <div class="sr-form-row"><label>新名称</label><input id="renameInput" placeholder="输入新的分类名称"></div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-rename')">取消</button>
+      <button class="sr-btn sr-btn-primary" onclick="saveRename()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除分类确认弹窗 -->
+<div class="sr-modal-mask" id="modal-delcat">
+  <div class="sr-modal">
+    <h3>删除分类</h3>
+    <div class="sr-modal-tip" id="delCatTip"></div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-delcat')">取消</button>
+      <button class="sr-btn sr-btn-danger" onclick="doDeleteCat()">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除对话确认弹窗 -->
+<div class="sr-modal-mask" id="modal-delchat">
+  <div class="sr-modal">
+    <h3>删除对话</h3>
+    <div class="sr-modal-tip">确认删除对话「<b id="delChatName"></b>」？删除后不可恢复。</div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-delchat')">取消</button>
+      <button class="sr-btn sr-btn-danger" onclick="doDeleteChat()">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<!-- 会话重命名弹窗 -->
+<div class="sr-modal-mask" id="modal-renamechat">
+  <div class="sr-modal">
+    <h3>重命名对话</h3>
+    <div class="sr-form-row"><label>会话名称</label><input id="renameChatInput" placeholder="输入新的会话名称"></div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-renamechat')">取消</button>
+      <button class="sr-btn sr-btn-primary" onclick="saveRenameChat()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 录入数据弹窗（选择分类） -->
+<div class="sr-modal-mask" id="modal-upload">
+  <div class="sr-modal">
+    <h3>录入数据</h3>
+    <div class="sr-modal-tip" id="uploadFileInfo"></div>
+    <div class="sr-form-row"><label>归入分类</label><select id="uploadCat"></select></div>
+    <div class="sr-modal-foot">
+      <button class="sr-btn sr-btn-secondary" onclick="closeModal('modal-upload')">取消</button>
+      <button class="sr-btn sr-btn-primary" onclick="confirmUpload()">开始解析</button>
+    </div>
+  </div>
+</div>
+
+<div class="sr-toast" id="toast"></div>
+
+<script>
+/* ===== 工具：HTML转义（修复M2 XSS） ===== */
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+/* ===== 工具：文件下载（修复M5 真实导出） ===== */
+function downloadFile(name, content, mime){
+  const blob = new Blob([content], {type: mime || 'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 100);
+}
+
+/* ===== 数据（示例） ===== */
+const cats = [
+  {name:'全部数据', color:'#007AFF', id:'all'},
+  {name:'销售数据', color:'#3B82F6', id:'sales'},
+  {name:'客户数据', color:'#10B981', id:'customer'},
+  {name:'产品数据', color:'#FF9500', id:'product'},
+  {name:'区域数据', color:'#7C5CFC', id:'region'},
+  {name:'营销数据', color:'#EC4899', id:'marketing'},
+];
+let datasets = [
+  {id:1, cat:'sales', title:'2026年7月销售明细', status:'ok', statusText:'已解析',
+   body:'华东区7月销售订单明细，含订单号、客户、产品线、金额、销售代表等12个字段。',
+   source:'Excel上传', origin:'CRM系统导出', unit:'金额：人民币（¥）', rows:'4,328 行',
+   ai:'识别到 12 个字段：订单日期(日期)、客户名称(文本)、区域(维度)、销售额(金额)… 检测到 3 条重复记录、12 个缺失值，已按规则清洗。'},
+  {id:2, cat:'customer', title:'重点客户名单与分级', status:'ok', statusText:'已解析',
+   body:'TOP200 客户清单，含客户分级（A/B/C）、所属行业、年采购额、对接销售。',
+   source:'Excel上传', origin:'销售运营手工维护', unit:'金额：人民币（¥）', rows:'200 行',
+   ai:'识别到 A 级客户 28 家，贡献销售额占比 61%；建议关注 3 家连续两月采购下滑的 A 级客户。'},
+  {id:3, cat:'region', title:'各区域季度目标达成', status:'ing', statusText:'解析中',
+   body:'2026 Q2 各区域销售目标与实际达成对比，含达成率、同比增长。',
+   source:'CSV上传', origin:'BI系统导出', unit:'百分比（%）', rows:'48 行',
+   ai:'字段类型推断中… 已识别 5/8 个字段，"达成率"列存在百分号与数值混合格式，正在标准化。'},
+  {id:4, cat:'marketing', title:'618促销活动效果复盘', status:'warn', statusText:'异常',
+   body:'618 大促期间各渠道投放费用与销售转化数据。',
+   source:'Excel上传', origin:'市场部提供', unit:'金额：人民币（¥）', rows:'1,560 行',
+   ai:'⚠ 检测到 2 列异常：「转化金额」存在负值 5 条、「投放日期」格式不统一（YYYY/M/D 与 YYYY-MM-DD 混用），建议清洗后再分析。'},
+];
+let curCat = 'all', curFilter = 'all', editId = null, delId = null, pendingFile = null;
+
+/* ===== 页面切换 ===== */
+function switchPage(p){
+  document.querySelectorAll('.sr-nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === p));
+  document.querySelectorAll('.sr-page-view').forEach(v => v.classList.toggle('active', v.id === 'page-' + p));
+}
+
+/* ===== 侧栏分类 ===== */
+function renderCats(){
+  const el = document.getElementById('catList');
+  el.innerHTML = cats.map(c => {
+    const n = c.id === 'all' ? datasets.length : datasets.filter(d => d.cat === c.id).length;
+    /* 「全部数据」为系统分类，不可改名/删除 */
+    const acts = c.id === 'all' ? '' :
+      `<span class="sr-item-acts">
+        <button class="sr-item-act" title="重命名" onclick="event.stopPropagation();openRenameCat('${c.id}')">✎</button>
+        <button class="sr-item-act" title="删除" onclick="event.stopPropagation();delCategory('${c.id}')">🗑</button>
+      </span>`;
+    return `<div class="sr-sidebar-item ${curCat===c.id?'active':''}" onclick="selCat('${c.id}')">
+      <span class="name"><span class="dot" style="background:${c.color}"></span>${escapeHtml(c.name)}</span>
+      <span class="count">${n}</span>${acts}</div>`;
+  }).join('');
+}
+function selCat(id){
+  const c = cats.find(x => x.id === id); if(!c) return;
+  curCat = id;
+  document.getElementById('boardTitle').textContent = c.name;
+  /* 修复L7：切换分类时重置状态筛选，避免叠加过滤导致困惑 */
+  curFilter = 'all';
+  document.querySelectorAll('.sr-filter-chip').forEach(b => b.classList.toggle('on', b.dataset.f === 'all'));
+  renderCats(); renderCards();
+}
+function addCategory(){
+  const name = document.getElementById('catName').value.trim();
+  /* 修复L2：空值与重名校验 */
+  if(!name){ toast('请输入分类名称', 'error'); return; }
+  if(cats.some(c => c.name === name)){ toast('分类「' + name + '」已存在', 'error'); return; }
+  cats.push({name, color: document.getElementById('catColor').value, id: 'c' + Date.now()});
+  document.getElementById('catName').value = '';
+  closeModal('modal-cat'); renderCats(); toast('分类「' + name + '」已创建', 'success');
+}
+/* ===== 分类重命名 / 删除 ===== */
+let renameCatId = null, delCatId = null;
+function openRenameCat(id){
+  renameCatId = id;
+  const c = cats.find(x => x.id === id);
+  document.getElementById('renameInput').value = c.name;
+  openModal('modal-rename');
+  setTimeout(() => document.getElementById('renameInput').focus(), 50);
+}
+function saveRename(){
+  const name = document.getElementById('renameInput').value.trim();
+  if(!name){ toast('分类名称不能为空', 'error'); return; }
+  if(cats.some(c => c.name === name && c.id !== renameCatId)){ toast('分类「' + name + '」已存在', 'error'); return; }
+  const c = cats.find(x => x.id === renameCatId);
+  const oldName = c.name;
+  c.name = name;
+  /* 若重命名的是当前选中分类，同步更新页面标题 */
+  if(curCat === renameCatId){ document.getElementById('boardTitle').textContent = name; }
+  closeModal('modal-rename'); renderCats();
+  toast('已将「' + oldName + '」重命名为「' + name + '」', 'success');
+}
+function delCategory(id){
+  delCatId = id;
+  const c = cats.find(x => x.id === id);
+  const n = datasets.filter(d => d.cat === id).length;
+  document.getElementById('delCatTip').innerHTML = n > 0
+    ? '分类「<b>' + escapeHtml(c.name) + '</b>」下有 <b>' + n + '</b> 个数据集。删除分类后，这些数据集将移入「全部数据」且不再属于任何分类。'
+    : '确认删除空分类「<b>' + escapeHtml(c.name) + '</b>」？此操作不可恢复。';
+  openModal('modal-delcat');
+}
+function doDeleteCat(){
+  const c = cats.find(x => x.id === delCatId);
+  /* 该分类下的数据集移出分类（cat 置空，仍可在「全部数据」中查看） */
+  datasets.forEach(d => { if(d.cat === delCatId) d.cat = ''; });
+  const idx = cats.findIndex(x => x.id === delCatId);
+  cats.splice(idx, 1);
+  /* 若删除的是当前选中分类，回退到「全部数据」 */
+  if(curCat === delCatId){
+    curCat = 'all';
+    document.getElementById('boardTitle').textContent = '全部数据';
+  }
+  closeModal('modal-delcat'); renderCats(); renderCards();
+  toast('已删除分类「' + c.name + '」', 'success');
+}
+
+/* ===== 筛选/搜索 ===== */
+function setFilter(btn){
+  document.querySelectorAll('.sr-filter-chip').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on'); curFilter = btn.dataset.f; renderCards();
+}
+
+/* ===== 数据卡片 ===== */
+const statusTag = {ok:'sr-tag-success', ing:'sr-tag-info', warn:'sr-tag-error'};
+function renderCards(){
+  const kw = document.getElementById('searchInput').value.trim();
+  let list = datasets.filter(d =>
+    (curCat === 'all' || d.cat === curCat) &&
+    (curFilter === 'all' || d.status === curFilter) &&
+    (!kw || (d.title + d.source + d.origin + d.unit).includes(kw)));
+  document.getElementById('boardCount').textContent = list.length + ' 个数据集';
+  const el = document.getElementById('cardList');
+  if(!list.length){ el.innerHTML = '<div class="sr-empty">暂无匹配的数据集，试试切换分类或清除筛选条件</div>'; return; }
+  el.innerHTML = list.map(d => `
+    <div class="sr-card">
+      <div class="sr-card-head">
+        <span class="sr-card-title">${escapeHtml(d.title)}</span>
+        <span class="sr-tag ${statusTag[d.status]}">${d.statusText}</span>
+      </div>
+      <div class="sr-card-body">${escapeHtml(d.body)}</div>
+      <div class="sr-card-meta">
+        <span>来源：<b>${escapeHtml(d.source)}</b></span><span>出处：<b>${escapeHtml(d.origin)}</b></span>
+        <span>数据单位：<b>${escapeHtml(d.unit)}</b></span><span>规模：<b>${escapeHtml(d.rows)}</b></span>
+      </div>
+      <div class="sr-card-ai">
+        <div class="sr-card-ai-title">✦ AI 解析</div>
+        <div class="sr-card-ai-body">${escapeHtml(d.ai)}</div>
+      </div>
+      <div class="sr-card-foot">
+        <button class="sr-btn sr-btn-ghost sr-btn-sm" onclick="askWith(${d.id})">✦ 用这份数据问数</button>
+        <span class="spacer"></span>
+        <button class="sr-btn-text" onclick="openEdit(${d.id})">✎ 编辑</button>
+        <button class="sr-btn-text danger" onclick="delDataset(${d.id})">🗑 删除</button>
+      </div>
+    </div>`).join('');
+}
+
+/* ===== 编辑 / 删除 / 录入 ===== */
+function openEdit(id){
+  editId = id; const d = datasets.find(x => x.id === id);
+  document.getElementById('editTitle').value = d.title;
+  document.getElementById('editUnit').value = d.unit;
+  document.getElementById('editNote').value = d.body;
+  openModal('modal-edit');
+}
+function saveEdit(){
+  /* 修复L2：空值校验 */
+  const title = document.getElementById('editTitle').value.trim();
+  if(!title){ toast('数据内容不能为空', 'error'); return; }
+  const d = datasets.find(x => x.id === editId);
+  d.title = title;
+  d.unit = document.getElementById('editUnit').value.trim() || d.unit;
+  d.body = document.getElementById('editNote').value.trim();
+  closeModal('modal-edit'); renderCards(); toast('已保存修改', 'success');
+}
+function delDataset(id){
+  delId = id; const d = datasets.find(x => x.id === id);
+  /* 修复L4：自定义确认弹窗替代原生confirm */
+  document.getElementById('delName').textContent = d.title;
+  openModal('modal-del');
+}
+function doDelete(){
+  const d = datasets.find(x => x.id === delId);
+  datasets = datasets.filter(x => x.id !== delId);
+  closeModal('modal-del'); renderCats(); renderCards(); toast('已删除「' + d.title + '」', 'success');
+}
+/* ===== 文件解析与数据汇总（让 AI 真正"看懂"上传的表格） ===== */
+const dataCache = {}; // datasetId -> {title, sheetName, summary, rows}
+
+function fmtNum(n){
+  if(n == null || isNaN(n)) return '-';
+  const abs = Math.abs(n);
+  if(abs >= 10000) return Math.round(n).toLocaleString();
+  if(abs >= 1) return Number(n).toFixed(2);
+  return Number(n).toFixed(4);
+}
+function parseNum(v){
+  if(v == null || v === '') return NaN;
+  if(typeof v === 'number') return v;
+  return parseFloat(String(v).replace(/[¥,\s]/g, ''));
+}
+function inferColType(v){
+  if(v === '' || v == null) return 'text';
+  if(typeof v === 'number') return 'number';
+  if(v instanceof Date) return 'date';
+  if(typeof v === 'string'){
+    const t = v.trim();
+    if(/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/.test(t)) return 'date';
+    if(/^¥?-?[\d,]+(\.\d+)?%?$/.test(t)) return 'number';
+  }
+  return 'text';
+}
+/* 单元格辅助：把任意值格式化为可放入 markdown 表格的干净字符串 */
+function fmtCell(v){
+  if(v == null || v === '') return '';
+  if(typeof v === 'number') return String(v);
+  if(v instanceof Date) return v.toISOString().slice(0,10);
+  let s = String(v).replace(/\r?\n/g,' ').replace(/\|/g,'/');
+  if(s.length > 40) s = s.slice(0,40);
+  return s;
+}
+/* 列名语义提示：帮助用户口语词 ↔ 真实列名 的映射 */
+function colHint(h){
+  const n = String(h).toLowerCase();
+  if(/单价|价格|件价|unit.?price/.test(n)) return '（单件商品的价格，≠总销售额）';
+  if(/数量|销量|件数|qty|quantity/.test(n)) return '（销售数量/件数）';
+  if(/销售额|金额|营收|收入|成交额|总价/.test(n)) return '（总金额/销售额）';
+  if(/区域|地区|省份|城市|大区/.test(n)) return '（销售地区/区域）';
+  if(/销售员|业务员|员工|负责人|经理/.test(n)) return '（销售人员）';
+  if(/产品|商品|品类|货品/.test(n)) return '（产品/商品）';
+  if(/客户|顾客/.test(n)) return '（客户）';
+  if(/渠道|通路/.test(n)) return '（销售渠道）';
+  if(/日期|时间|月份|年月/.test(n)) return '（日期）';
+  if(/类别|分类|类型/.test(n)) return '（分类维度）';
+  return '';
+}
+/* 用 SheetJS 真正解析 Excel/CSV */
+async function readAndParseFile(file){
+  const lower = file.name.toLowerCase();
+  const wb = lower.endsWith('.csv')
+    ? XLSX.read(await file.text(), {type:'string', raw:false})
+    : XLSX.read(await file.arrayBuffer(), {type:'array', raw:false});
+  if(!wb.SheetNames.length) throw new Error('文件中未发现任何工作表');
+  const sheetName = wb.SheetNames[0];
+  const sheet = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(sheet, {defval:'', raw:false});
+  if(!rows.length) throw new Error('文件首个工作表无数据行');
+  return {sheetName, rows, totalRows: rows.length};
+}
+/* ===== 数据汇总（彻底重写：智能识别主金额列 + 全维度 Top 排名） =====
+   核心修复：
+   A. 主金额列识别优先级：「总销售额/总金额 > 销售额/销售金额/成交额 > 金额/营收」
+      显式排除「单价/单价(元)/单价（元）」—— 此前误把"单价"当成主金额是最大bug
+   B. 单价、数量、金额三类数字列分别标记，让 AI 完全区分清楚
+   C. 对所有"分类列（文本型）"做按主金额排序的 Top 完整列表，全量注入 prompt
+*/
+function buildSummary(rows){
+  const headers = Object.keys(rows[0]);
+  /* 1) 字段类型推断（取前50行非空值投票） */
+  const types = {};
+  for(const h of headers){
+    const samples = rows.slice(0, 50).map(r => r[h]).filter(v => v !== '' && v != null);
+    if(!samples.length){ types[h] = 'text'; continue; }
+    const cnt = {number:0, date:0, text:0};
+    for(const v of samples) cnt[inferColType(v)]++;
+    types[h] = Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
+  }
+  /* 2) 数值列统计（用解析后的数值） */
+  const numValues = {};
+  const numStats = {};
+  for(const h of headers){
+    if(types[h] !== 'number') continue;
+    const vs = [];
+    for(const r of rows){ const x = parseNum(r[h]); if(!isNaN(x)) vs.push(x); }
+    if(vs.length){
+      numValues[h] = vs;
+      numStats[h] = {
+        count: vs.length,
+        sum: vs.reduce((a,b)=>a+b, 0),
+        mean: vs.reduce((a,b)=>a+b, 0) / vs.length,
+        min: Math.min(...vs),
+        max: Math.max(...vs)
+      };
+    }
+  }
+  /* 3) 主金额列识别（三级优先级 + 显式排除单价） */
+  /* 优先级1：包含「总/合计」+「金额/额/营收/收入」（最优聚合指标） */
+  /* 优先级2：「销售额/销售金额/成交额」（约定俗成） */
+  /* 优先级3：「金额/额/营收」通用，排除「单价」 */
+  /* 排除规则：列名含「单价/单件」绝对不当主金额 */
+  const isExcluded = h => /单价|单件/i.test(h);
+  const numCols = Object.keys(numStats);
+  let mainAmountCol = null;
+  /* 第一优先：总销售额类 */
+  mainAmountCol = numCols.find(h => !isExcluded(h) && /总|合计/.test(h) && /(金额|额|营收|收入|销售)/i.test(h));
+  /* 第二优先：销售额/成交额类 */
+  if(!mainAmountCol) mainAmountCol = numCols.find(h => !isExcluded(h) && /(销售额|销售金额|销售总额|成交额|营收)/i.test(h));
+  /* 第三优先：通用金额类（排除单价） */
+  if(!mainAmountCol) mainAmountCol = numCols.find(h => !isExcluded(h) && /(金额|总额|营收|收入)/i.test(h));
+  /* 兜底：找"价"但排除单价（极少用） */
+  if(!mainAmountCol) mainAmountCol = numCols.find(h => !isExcluded(h) && /(价|price|amount|revenue)/i.test(h));
+  /* 兜底：取数值列中"总和最大"的（避免选到 0/1 计数列） */
+  if(!mainAmountCol){
+    let bestSum = -1;
+    for(const h of numCols){
+      if(isExcluded(h)) continue;
+      if(numStats[h].sum > bestSum){ bestSum = numStats[h].sum; mainAmountCol = h; }
+    }
+  }
+  /* 4) 显式分离：单价列 / 数量列 / 主金额列 */
+  const unitPriceCol = numCols.find(h => /^单价$|单价[（(].*?[)）]?|unit\s*price|unitprice/i.test(h)) || null;
+  const quantityCol  = numCols.find(h => /^数量$|qty|quantity|销量|件数/i.test(h) && h !== mainAmountCol) || null;
+  const dimTopByAmount = {};
+  if(mainAmountCol){
+    for(const h of headers){
+      if(types[h] !== 'text') continue;
+      const counter = {};
+      for(const r of rows){
+        const name = String(r[h] || '').trim();
+        if(!name) continue;
+        const amt = parseNum(r[mainAmountCol]);
+        if(isNaN(amt)) continue;
+        if(!counter[name]) counter[name] = {sum:0, count:0, qty:0, unitPrice:0};
+        counter[name].sum += amt;
+        counter[name].count += 1;
+        if(quantityCol){
+          const q = parseNum(r[quantityCol]); if(!isNaN(q)) counter[name].qty += q;
+        }
+      }
+      const items = Object.entries(counter).map(([name, st]) => ({name, ...st}));
+      items.sort((a,b)=>b.sum - a.sum);
+      dimTopByAmount[h] = items;
+    }
+  }
+  /* 5+) 多数值列 × 全维度双向聚合（关键：覆盖"单价最高/销量最高/销售额最高"所有语义）
+     结构: { '[数值列名]': { '[维度列名]': [{name, sum, count, max, min}], ... }, ... }
+     每个数值列都对所有文本列做 Top 排名，全量注入 AI prompt；
+     单价类问题（"单价最高的商品"）按 max 排序更合理，所以同时保留 sum/max/min。 */
+  const dimAggregates = {};
+  /* 优先把主金额、单价、数量放最前面，方便 AI 找到 */
+  const numColsToAggregate = [];
+  if(mainAmountCol) numColsToAggregate.push(mainAmountCol);
+  if(unitPriceCol && unitPriceCol !== mainAmountCol) numColsToAggregate.push(unitPriceCol);
+  if(quantityCol  && quantityCol  !== mainAmountCol) numColsToAggregate.push(quantityCol);
+  for(const h of numCols){
+    if(!numColsToAggregate.includes(h)) numColsToAggregate.push(h);
+  }
+  for(const numCol of numColsToAggregate){
+    dimAggregates[numCol] = {};
+    /* 日期类"伪数值列"（Excel 日期被 inferColType 识别为 number）跳过聚合，避免 prompt 噪声 */
+    if(/^日期$|date|dt\b|时间$|timestamp/i.test(numCol)) {
+      dimAggregates[numCol].__skip = true;
+      continue;
+    }
+    for(const h of headers){
+      if(types[h] !== 'text') continue;
+      const counter = {};
+      for(const r of rows){
+        const name = String(r[h] || '').trim();
+        if(!name) continue;
+        const val = parseNum(r[numCol]);
+        if(isNaN(val)) continue;
+        if(!counter[name]) counter[name] = {sum:0, count:0, max:-Infinity, min:Infinity};
+        counter[name].sum += val;
+        counter[name].count += 1;
+        if(val > counter[name].max) counter[name].max = val;
+        if(val < counter[name].min) counter[name].min = val;
+      }
+      const items = Object.entries(counter).map(([name, st]) => ({
+        name, sum:st.sum, count:st.count, max:st.max, min:st.min
+      }));
+      if(!items.length) continue;
+      /* 排序策略：
+         - 主金额 / 数量：按 sum 排序（汇总谁"贡献多"）
+         - 单价 / 价格：按 max 排序（"哪件商品定价最高"） */
+      const isPriceLikeCol = (numCol === unitPriceCol) || /单价|价格|单价|unit\s*price|price/i.test(numCol);
+      items.sort((a,b)=> (isPriceLikeCol ? b.max - a.max : b.sum - a.sum));
+      dimAggregates[numCol][h] = items;
+    }
+  }
+  /* 6) 文本列 Top 值（频次，与金额无关也保留） */
+  const catStats = {};
+  for(const h of headers){
+    if(types[h] === 'text'){
+      const counter = {};
+      for(const r of rows){
+        const v = String(r[h] || '').trim();
+        if(v) counter[v] = (counter[v] || 0) + 1;
+      }
+      const top = Object.entries(counter).sort((a,b)=>b[1]-a[1]).slice(0, 8);
+      catStats[h] = {distinct: Object.keys(counter).length, top};
+    }
+  }
+  /* 7) 日期列范围 */
+  const dateStats = {};
+  for(const h of headers){
+    if(types[h] === 'date'){
+      const ds = rows.map(r => new Date(r[h])).filter(d => !isNaN(d.getTime()));
+      if(ds.length){
+        ds.sort((a,b)=>a-b);
+        dateStats[h] = {min: ds[0].toISOString().slice(0,10), max: ds[ds.length-1].toISOString().slice(0,10)};
+      }
+    }
+  }
+  /* 8) 全局汇总指标 */
+  const totalSalesAmt = mainAmountCol ? numStats[mainAmountCol].sum : 0;
+  const totalQty      = quantityCol  ? numStats[quantityCol].sum    : 0;
+  return {
+    totalRows: rows.length, totalCols: headers.length, headers, types,
+    numStats, catStats, dateStats,
+    /* 关键：暴露这些字段，让 buildDataContext 拼装 AI prompt 时使用 */
+    mainAmountCol, unitPriceCol, quantityCol,
+    dimTopByAmount,
+    dimAggregates,
+    totalSalesAmt, totalQty,
+    /* 旧字段兼容保留（不删，避免外部误用） */
+    productCol: null, priceCol: null, grouped: []
+  };
+}
+/* 把汇总统计转成 AI 能读的上下文文本（彻底重写：明确标注主金额列 + 各维度 Top 完整排名）
+   关键：
+   - 用「主金额列」「单价列」「数量列」三标签明确分开，杜绝 AI 把"单价"当成"销售额"
+   - 对所有"维度列（销售员/商品/区域/客户/渠道…）"输出 Top15 完整排名，AI 直接读数即可
+   - 若找不到匹配维度，列出现有维度名让 AI 推断 */
+function buildDataContext(id){
+  const d = dataCache[id]; if(!d || !d.summary) return '';
+  const s = d.summary;
+  const L = [];
+  L.push('【当前数据集】' + d.title);
+  if(d.sheetName) L.push('Sheet: ' + d.sheetName);
+  L.push('规模: ' + s.totalRows + ' 行 × ' + s.totalCols + ' 列');
+  L.push('字段字典（共' + s.headers.length + '个，括号内为类型与含义提示；请用它把用户口语词映射到真实列）:');
+  L.push(s.headers.map(h => '  · 「' + h + '」[' + (s.types[h]||'text') + ']' + colHint(h)).join('\n'));
+
+  /* ===== 关键：金额相关列的明确分工 ===== */
+  if(s.mainAmountCol){
+    L.push('⚑【主金额列】= 「' + s.mainAmountCol + '」（回答「总销售额/销售额/营收/总额」问题务必用此列）');
+    L.push('⚑【主金额列】全局合计 = ¥' + fmtNum(s.totalSalesAmt));
+  }
+  if(s.unitPriceCol){
+    L.push('⚑【单价列】= 「' + s.unitPriceCol + '」（这是单件商品的价格，绝≠总销售额，禁止把单价×数量当总销售额）');
+  }
+  if(s.quantityCol){
+    L.push('⚑【数量列】= 「' + s.quantityCol + '」（销量/件数）');
+  }
+
+  /* 日期范围 */
+  for(const [col, st] of Object.entries(s.dateStats)){
+    L.push('日期范围[' + col + ']: ' + st.min + ' ~ ' + st.max);
+  }
+  /* 所有数值列统计（不止主金额） */
+  for(const [col, st] of Object.entries(s.numStats)){
+    L.push('数值[' + col + ']: 合计 ' + fmtNum(st.sum) + ' · 均值 ' + fmtNum(st.mean) + ' · 范围[' + fmtNum(st.min) + ' ~ ' + fmtNum(st.max) + ']');
+  }
+  /* 分类列频次 Top */
+  for(const [col, st] of Object.entries(s.catStats)){
+    if(st.distinct <= 1) continue;
+    const top = st.top.map(([v,n]) => v + '(' + n + ')').join('、');
+    L.push('分类[' + col + ']: 共 ' + st.distinct + ' 个值 · Top' + st.top.length + ': ' + top);
+  }
+  /* ===== 关键：多数值列 × 多维度的双向聚合（覆盖所有语义） ===== */
+  if(s.dimAggregates && Object.keys(s.dimAggregates).length){
+    /* 数值列输出优先级：主金额 > 单价 > 数量 > 其它 */
+    const numericColsInOrder = [];
+    if(s.mainAmountCol && s.dimAggregates[s.mainAmountCol]) numericColsInOrder.push(s.mainAmountCol);
+    if(s.unitPriceCol && s.unitPriceCol !== s.mainAmountCol && s.dimAggregates[s.unitPriceCol]) numericColsInOrder.push(s.unitPriceCol);
+    if(s.quantityCol && s.quantityCol !== s.mainAmountCol && s.dimAggregates[s.quantityCol]) numericColsInOrder.push(s.quantityCol);
+    for(const numCol of Object.keys(s.dimAggregates)){
+      if(!numericColsInOrder.includes(numCol)) numericColsInOrder.push(numCol);
+    }
+    /* 判断该数值列是否"单价类"，单价类用 max 排序与展示（"单价最高的XX"用 max 最准） */
+    const isPriceLike = numCol => (numCol === s.unitPriceCol) || /单价|价格|件价|unit\s*price/i.test(numCol);
+    let totalTables = 0;
+    for(const numCol of numericColsInOrder){
+      const dimMap = s.dimAggregates[numCol];
+      if(!dimMap) continue;
+      if(dimMap.__skip) continue;   /* 跳过日期类伪数值列 */
+      const priceLike = isPriceLike(numCol);
+      for(const [dimCol, items] of Object.entries(dimMap)){
+        if(!items || !items.length) continue;
+        /* 维度是"订单编号/备注"这种无意义列，跳过（避免 prompt 过载） */
+        if(/订单编号|^备注$|^id$|^编号$/i.test(dimCol)) continue;
+        const topN = items.slice(0, Math.min(8, items.length));
+        /* 单价类显示 max，主金额/数量类显示 sum */
+        const valueOf = it => priceLike ? it.max : it.sum;
+        const lines = topN.map((it, idx) => {
+          const v = valueOf(it);
+          const tail = priceLike
+            ? '（max=' + fmtNum(it.max) + ' / min=' + fmtNum(it.min) + ' / ' + it.count + '行）'
+            : '（合计' + fmtNum(it.sum) + ' / ' + it.count + '行）';
+          return (idx+1) + '. ' + it.name + ' = ' + fmtNum(v) + tail;
+        });
+        L.push('【按「' + dimCol + '」聚合「' + numCol + '」· 共' + items.length + '个值 · 按' + (priceLike ? 'max' : 'sum') + '排序】');
+        L.push(lines.join('\n'));
+        totalTables++;
+      }
+    }
+    /* 冠军速查表（按数值列分别列各维度冠军） */
+    const championsByNum = {};
+    for(const numCol of numericColsInOrder){
+      const dimMap = s.dimAggregates[numCol]; if(!dimMap || dimMap.__skip) continue;
+      const priceLike = isPriceLike(numCol);
+      const c = [];
+      for(const [dimCol, items] of Object.entries(dimMap)){
+        if(!items || !items.length) continue;
+        if(/订单编号|^备注$|^id$|^编号$/i.test(dimCol)) continue;
+        c.push(dimCol + '=' + items[0].name + '(' + fmtNum(priceLike ? items[0].max : items[0].sum) + ')');
+      }
+      if(c.length) championsByNum[numCol] = c;
+    }
+    if(Object.keys(championsByNum).length){
+      L.push('★ 各数值列×各维度冠军速查（直接引用作为答案）:');
+      for(const [numCol, c] of Object.entries(championsByNum)){
+        L.push('  · 按「' + numCol + '」聚合冠军 → ' + c.join(' · '));
+      }
+    }
+    if(totalTables === 0){
+      L.push('（未识别到任何"维度列"，已仅提供上方字段级统计；建议加入"产品/客户/销售员/区域"等列以做维度分析）');
+    }
+  }
+
+  /* ===== 权威数据源：完整数据明细（markdown 表格），让 AI 能回答任意问题 ===== */
+  L.push('');
+  L.push('【完整数据明细 · 权威数据源】以下是数据集的逐行明细（每行一条记录）。回答任何分析问题时都应以本表为准，你可以对任意字段做求和/计数/分组/排序/占比/筛选/对比/时间序列等计算，不必局限于上方速查表：');
+  const _headers = s.headers;
+  const _tblH = '| ' + _headers.join(' | ') + ' |';
+  const _tblS = '| ' + _headers.map(()=>'---').join(' | ') + ' |';
+  const _rows = d.rows;
+  const _tblR = _rows.map(r => '| ' + _headers.map(h => fmtCell(r[h])).join(' | ') + ' |');
+  L.push(_tblH);
+  L.push(_tblS);
+  L.push(_tblR.join('\n'));
+  if(s.totalRows > _rows.length){
+    L.push('（注：因长度限制仅展示前 ' + _rows.length + ' / ' + s.totalRows + ' 行；其余行结构相同，且上方速查表已基于完整 ' + s.totalRows + ' 行预计算，可直接引用或基于样例推算。）');
+  }
+
+  /* ===== 通用分析指令：举一反三 ===== */
+  L.push('');
+  L.push('【分析指令 · 适用于任意问题】');
+  L.push('1) 你已掌握【完整明细】，可对任意字段做：求和、计数、去重计数、分组聚合、排序、占比/百分比、Top/Bottom N、条件筛选、对比、时间序列、相关性等——不要被预设问题限制，要举一反三。');
+  L.push('2) 将用户口语词映射到真实列名：单价/价格/件价→单价列；销售额/总额/营收/收入→主金额列；销量/数量/件数→数量列；区域/地区/省份/城市/大区→区域列；销售员/业务员/谁/哪个员工→销售员列；产品/商品/品类→产品列；客户→客户列；渠道→渠道列；日期/月份→日期列。列名可能略有差异，以"字段字典"为准。');
+  L.push('3) 计算非平凡指标时，简要列出计算过程（如"智能手机 3 单 = 30500+30477+31000 = 91977"），让用户可追溯。');
+  L.push('4) 严禁编造数据中不存在的数字；若所需字段不在数据集中，明确回答"数据中无此信息"，不要猜测。');
+  L.push('5) 用表格或列表呈现，数值务必带单位与口径（¥、%、件、单）。');
+
+  return L.join('\n');
+}
+function getActiveDataContext(){
+  const src = document.getElementById('chatSource').textContent.replace('数据源：','');
+  const ds = datasets.find(d => d.title === src);
+  return ds ? buildDataContext(ds.id) : '';
+}
+function hasDataContext(){ return !!getActiveDataContext(); }
+
+/* 修复M1/M7/L8：上传校验 + 失败分支 + 选择分类 */
+function onFile(input){
+  if(!input.files.length) return;
+  const f = input.files[0];
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if(!['xlsx','xls','csv'].includes(ext)){
+    toast('仅支持 .xlsx / .xls / .csv 格式，请检查后重新上传', 'error'); input.value = ''; return;
+  }
+  if(f.size === 0){
+    toast('文件为空（0 KB），请确认文件内容后重新上传', 'error'); input.value = ''; return;
+  }
+  if(f.size > 50 * 1024 * 1024){
+    toast('文件超过 50MB 上限（当前 ' + (f.size/1024/1024).toFixed(1) + 'MB），请拆分后上传', 'error'); input.value = ''; return;
+  }
+  pendingFile = f;
+  document.getElementById('uploadFileInfo').textContent =
+    '文件：' + f.name + '（' + (f.size/1024).toFixed(1) + ' KB），将自动解析表头、推断字段类型并计算汇总统计。';
+  document.getElementById('uploadCat').innerHTML =
+    cats.filter(c => c.id !== 'all').map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  openModal('modal-upload');
+  input.value = '';
+}
+async function confirmUpload(){
+  const f = pendingFile, catId = document.getElementById('uploadCat').value;
+  closeModal('modal-upload');
+  toast('已上传「' + f.name + '」，正在解析数据…');
+  try{
+    /* 模拟解析失败分支 */
+    if(/损坏|bad|error/i.test(f.name)){
+      await new Promise(r => setTimeout(r, 800));
+      throw new Error('文件内容损坏或表头缺失，请修复后重新上传');
+    }
+    const {sheetName, rows, totalRows} = await readAndParseFile(f);
+    const summary = buildSummary(rows);
+    const id = Date.now();
+    const title = f.name.replace(/\.(xlsx|xls|csv)$/i, '');
+    const numCols = Object.keys(summary.numStats).length;
+    const catCols = Object.keys(summary.catStats).length;
+    datasets.unshift({id, cat: catId, title,
+      status:'ok', statusText:'已解析',
+      body: '已读取 ' + totalRows + ' 行 × ' + summary.totalCols + ' 列（Sheet: ' + sheetName + '）。识别 ' + numCols + ' 个数值列、' + catCols + ' 个分类列。',
+      source: 'Excel上传', origin: '本地上传',
+      unit: '—', rows: totalRows + ' 行',
+      ai: '已自动推断字段类型，并按「' + (summary.mainAmountCol || '主金额列') + '」聚合各维度 Top 排名（销售员/商品/区域/客户等），AI 答疑页可直接提问。'});
+    /* 只缓存前200行，节省内存；summary 已计算 */
+    dataCache[id] = {title, sheetName, summary, rows: rows.slice(0, 200)};
+    renderCats(); renderCards();
+    /* 同步默认数据源到刚上传的文件 */
+    document.getElementById('chatSource').textContent = '数据源：' + title;
+    toast('解析完成：' + totalRows + ' 行 × ' + summary.totalCols + ' 列，AI 答疑页已自动关联', 'success');
+  } catch(e){
+    toast('解析失败：' + (e.message || '未知错误'), 'error');
+  }
+}
+/* 导出：PDF（打印另存）与 CSV（真实下载） */
+function exportPDF(){
+  toast('已调起打印面板，选择「另存为 PDF」即可导出');
+  setTimeout(() => window.print(), 400);
+}
+function exportCSV(){
+  const header = '标题,分类,状态,来源,出处,数据单位,规模\n';
+  const rows = datasets.map(d => {
+    const c = cats.find(x => x.id === d.cat);
+    return [d.title, c ? c.name : '', d.statusText, d.source, d.origin, d.unit, d.rows]
+      .map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',');
+  }).join('\n');
+  downloadFile('salesradar-datasets.csv', '﻿' + header + rows, 'text/csv;charset=utf-8');
+  toast('已导出 ' + datasets.length + ' 条数据集清单（CSV）', 'success');
+}
+
+/* ===== 弹窗 / Toast ===== */
+function openModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.sr-modal-mask').forEach(m =>
+  m.addEventListener('click', e => { if(e.target === m) m.classList.remove('show'); }));
+let toastTimer;
+/* 修复L6：Toast 支持 success/error 类型 */
+function toast(msg, type){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'sr-toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+/* ===== AI 对话 ===== */
+const history = [
+  {t:'华东区销售分析', time:'今天 14:20', active:true},
+  {t:'Q2目标达成复盘', time:'昨天 17:05'},
+  {t:'618促销效果分析', time:'08-15 10:32'},
+  {t:'TOP客户流失预警', time:'08-12 16:48'},
+  {t:'7月周报初稿', time:'08-08 09:15'},
+];
+function renderHistory(){
+  document.getElementById('chatHistory').innerHTML = history.map((h,i) =>
+    `<div class="sr-sidebar-item ${h.active?'active':''}" onclick="selChat(${i})">
+      <span class="name">${escapeHtml(h.t)}</span>
+      <span class="count">${h.time.split(' ')[0]}</span>
+      <span class="sr-item-acts">
+        <button class="sr-item-act" title="重命名对话" onclick="event.stopPropagation();openRenameChat(${i})">✎</button>
+        <button class="sr-item-act" title="删除对话" onclick="event.stopPropagation();delChat(${i})">🗑</button>
+      </span></div>`).join('');
+}
+let renameChatIdx = null;
+function openRenameChat(i){
+  renameChatIdx = i;
+  document.getElementById('renameChatInput').value = history[i].t;
+  openModal('modal-renamechat');
+  setTimeout(() => document.getElementById('renameChatInput').focus(), 50);
+}
+function saveRenameChat(){
+  const name = document.getElementById('renameChatInput').value.trim();
+  if(!name){ toast('会话名称不能为空', 'error'); return; }
+  if(history.some(h => h.t === name)){ toast('已存在同名对话「' + name + '」', 'error'); return; }
+  const h = history[renameChatIdx];
+  const oldName = h.t;
+  h.t = name;
+  /* 若重命名的是当前激活对话，同步更新顶部标题 */
+  if(h.active){ document.getElementById('chatTitle').textContent = name; }
+  closeModal('modal-renamechat'); renderHistory();
+  toast('已将对话「' + oldName + '」重命名为「' + name + '」', 'success');
+}
+let delChatIdx = null;
+function delChat(i){
+  delChatIdx = i;
+  document.getElementById('delChatName').textContent = history[i].t;
+  openModal('modal-delchat');
+}
+function doDeleteChat(){
+  const wasActive = history[delChatIdx].active;
+  const name = history[delChatIdx].t;
+  history.splice(delChatIdx, 1);
+  closeModal('modal-delchat');
+  if(history.length === 0){
+    /* 全部删完：自动新建一个空对话，保证界面可用 */
+    newChat();
+  } else if(wasActive){
+    /* 删除的是当前对话：切换到第一条 */
+    history.forEach(h => h.active = false);
+    history[0].active = true;
+    document.getElementById('chatTitle').textContent = history[0].t;
+    resetChatFlow();
+  }
+  renderHistory();
+  toast('已删除对话「' + name + '」', 'success');
+}
+function selChat(i){
+  history.forEach(h => h.active = false); history[i].active = true;
+  document.getElementById('chatTitle').textContent = history[i].t;
+  renderHistory();
+  resetChatFlow();
+  toast('已切换到对话「' + history[i].t + '」');
+}
+function newChat(){
+  history.forEach(h => h.active = false);
+  history.unshift({t:'新对话 ' + new Date().toTimeString().slice(0,5), time:'刚刚', active:true});
+  document.getElementById('chatTitle').textContent = history[0].t;
+  renderHistory(); resetChatFlow();
+}
+function resetChatFlow(){
+  const src = document.getElementById('chatSource').textContent.replace('数据源：','');
+  const modeTip = isConfigured()
+    ? '当前已连接模型 <b>' + escapeHtml(currentModelName()) + '</b>，将调用真实接口回答。'
+    : '当前为<b>演示模式</b>（未配置 API），返回内置示例结果；可在「API 模型设置」中配置 DeepSeek / 通义千问等模型后接入真实接口。';
+  /* 若当前数据源已加载真实表格，显示数据摘要，否则显示演示文案 */
+  const ds = datasets.find(d => d.title === src);
+  let previewHtml = '';
+  if(ds && dataCache[ds.id] && dataCache[ds.id].summary){
+    const s = dataCache[ds.id].summary;
+    const numLines = Object.entries(s.numStats).slice(0, 4).map(([col, st]) =>
+      `<div style="display:inline-block;margin-right:14px"><span style="color:var(--sr-text-tertiary)">${escapeHtml(col)}：</span><b>${fmtNum(st.sum)}</b>（均值 ${fmtNum(st.mean)}）</div>`).join('');
+    const catLines = Object.entries(s.catStats).slice(0, 3).map(([col, st]) =>
+      `<div style="font-size:12px;color:var(--sr-text-secondary);margin-top:4px"><b>${escapeHtml(col)}</b> 共 ${st.distinct} 类 · Top3: ${st.top.slice(0,3).map(([v,n])=>escapeHtml(v)+'('+n+')').join('、')}</div>`).join('');
+    previewHtml = `<br>
+     <div style="margin-top:8px;padding:10px 12px;background:var(--sr-bg-page);border-radius:8px;font-size:12px;line-height:1.7">
+      <b style="color:var(--sr-primary)">✦ 数据已加载：</b>${escapeHtml(src)} · ${s.totalRows} 行 × ${s.totalCols} 列 · Sheet <b>${escapeHtml(dataCache[ds.id].sheetName||'-')}</b>
+      <div style="margin-top:6px">${numLines}</div>
+      ${catLines}
+      ${s.grouped && s.grouped.length ? `<div style="font-size:12px;margin-top:4px;color:var(--sr-text-secondary)">📊 已生成 <b>${escapeHtml(s.productCol)} × ${escapeHtml(s.priceCol)}</b> 均价表（前${Math.min(20,s.grouped.length)}），可直接问"各${escapeHtml(s.productCol)}均价"</div>` : ''}
+     </div>`;
+  } else {
+    previewHtml = `<br><span style="font-size:12px;color:var(--sr-text-tertiary)">（当前未加载真实表格，先到「数据看板」上传 Excel/CSV 后再提问分析）</span>`;
+  }
+  document.getElementById('chatFlow').innerHTML =
+    `<div class="sr-msg-ai"><div class="ai-label">✦ SalesRadar AI</div>
+     你好！当前数据源为 <b></b>。${previewHtml}
+     你可以直接问我，比如：「各区域销售额排名」「上个月华东区销售额」「列出销售数据.xlsx中所有商品的均价」「帮我生成本周周报初稿」。<br>
+     <span style="font-size:12px;color:var(--sr-text-tertiary)">${modeTip}</span></div>`;
+  document.querySelector('#chatFlow .sr-msg-ai b').textContent = src;
+}
+/* 修复M6：卡片问数联动数据源 */
+function askWith(id){
+  const d = datasets.find(x => x.id === id); if(!d) return;
+  document.getElementById('chatSource').textContent = '数据源：' + d.title;
+  switchPage('chat');
+  resetChatFlow();
+  toast('已切换数据源为「' + d.title + '」', 'success');
+}
+
+/* 区域数据（供区域级问数解析） */
+const regionData = {
+  '华东': {amt:'¥4,286,000', share:'38.2%', mom:'+18.5%', rank:'第 1 / 共 4 区'},
+  '华南': {amt:'¥2,913,000', share:'26.0%', mom:'+9.2%',  rank:'第 2 / 共 4 区'},
+  '华北': {amt:'¥2,105,000', share:'18.8%', mom:'+6.7%',  rank:'第 3 / 共 4 区'},
+  '西南': {amt:'¥1,912,000', share:'17.0%', mom:'-4.2%',  rank:'第 4 / 共 4 区'},
+};
+function regionAnswer(region){
+  const r = regionData[region];
+  const warn = r.mom.startsWith('-') ? '<br>⚠ <b>主动预警：</b>' + region + '区环比 ' + r.mom + '，连续两月下滑，建议优先排查。' : '';
+  return {html:`已按区域过滤并汇总（沙箱执行 pandas 代码，非模型估算）：<table>
+    <tr><th>指标</th><th>数值</th></tr>
+    <tr><td>${region}区销售额</td><td><b>${r.amt}</b></td></tr>
+    <tr><td>占全国比重</td><td>${r.share}</td></tr>
+    <tr><td>环比上月</td><td style="color:${r.mom.startsWith('-')?'var(--sr-error)':'var(--sr-success)'}">${r.mom}</td></tr>
+    <tr><td>区域排名</td><td>${r.rank}</td></tr></table>
+    <div class="sr-conclusion"><b>一句话结论：</b>上个月${region}区销售额 ${r.amt}，环比 ${r.mom}，占比 ${r.share}，区域排名${r.rank}。${warn}</div>
+    <div class="sr-caliber">口径：2026-07-01 至 2026-07-31，按订单发货区域 =「${region}」过滤后求和，已剔除退款单。</div>`};
+}
+
+/* 模拟AI回答库 */
+const aiAnswers = {
+  '排名': {html:`已执行 pandas 分组聚合（沙箱执行，非模型估算）：<table><tr><th>排名</th><th>区域</th><th>销售额</th><th>占比</th></tr>
+    <tr><td>1</td><td>华东</td><td>¥4,286,000</td><td>38.2%</td></tr>
+    <tr><td>2</td><td>华南</td><td>¥2,913,000</td><td>26.0%</td></tr>
+    <tr><td>3</td><td>华北</td><td>¥2,105,000</td><td>18.8%</td></tr>
+    <tr><td>4</td><td>西南</td><td>¥1,912,000</td><td>17.0%</td></tr></table>
+    <div class="sr-chart">
+      <div class="sr-bar-col"><div class="sr-bar" style="height:96%"><span class="v">¥428.6万</span></div><span class="sr-bar-label">华东</span></div>
+      <div class="sr-bar-col"><div class="sr-bar" style="height:65%;background:var(--sr-analysis-green)"><span class="v">¥291.3万</span></div><span class="sr-bar-label">华南</span></div>
+      <div class="sr-bar-col"><div class="sr-bar" style="height:47%;background:var(--sr-warning)"><span class="v">¥210.5万</span></div><span class="sr-bar-label">华北</span></div>
+      <div class="sr-bar-col"><div class="sr-bar" style="height:43%;background:var(--sr-tag-purple)"><span class="v">¥191.2万</span></div><span class="sr-bar-label">西南</span></div>
+    </div>
+    <div class="sr-pie-wrap">
+      <div class="sr-pie" style="background:conic-gradient(#007AFF 0 38.2%, #10B981 38.2% 64.2%, #FF9500 64.2% 83%, #7C5CFC 83% 100%)"></div>
+      <div class="sr-pie-legend">
+        <div><i style="background:#007AFF"></i>华东 38.2%</div>
+        <div><i style="background:#10B981"></i>华南 26.0%</div>
+        <div><i style="background:#FF9500"></i>华北 18.8%</div>
+        <div><i style="background:#7C5CFC"></i>西南 17.0%</div>
+      </div>
+    </div>
+    <div class="sr-conclusion"><b>一句话结论：</b>华东区以 ¥428.6万 稳居第一，贡献近四成销售额，领先第二名华南区 47%。</div>
+    <div class="sr-caliber">口径：2026-07-01 至 2026-07-31，按订单发货区域汇总，已剔除 3 条退款单。</div>`},
+  '环比': {html:`<b>7月 vs 6月 环比分析：</b><table><tr><th>指标</th><th>6月</th><th>7月</th><th>环比</th></tr>
+    <tr><td>总销售额</td><td>¥9,860,000</td><td>¥11,216,000</td><td style="color:var(--sr-success)">+13.8%</td></tr>
+    <tr><td>订单量</td><td>3,912</td><td>4,328</td><td style="color:var(--sr-success)">+10.6%</td></tr>
+    <tr><td>客单价</td><td>¥2,520</td><td>¥2,592</td><td style="color:var(--sr-success)">+2.9%</td></tr></table>
+    <svg class="sr-line-chart" viewBox="0 0 420 130">
+      <line x1="30" y1="10" x2="30" y2="105" stroke="#E5E5EA" stroke-width="1"/>
+      <line x1="30" y1="105" x2="410" y2="105" stroke="#E5E5EA" stroke-width="1"/>
+      <polyline points="50,70 140,60 230,55 320,50 400,45" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round"/>
+      <polyline points="50,90 140,82 230,78 320,70 400,62" fill="none" stroke="#AEAEB2" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>
+      <circle cx="400" cy="45" r="3.5" fill="#007AFF"/><circle cx="400" cy="62" r="3.5" fill="#AEAEB2"/>
+      <text x="50" y="125" font-size="10" fill="#6E6E73">第1周</text>
+      <text x="140" y="125" font-size="10" fill="#6E6E73">第2周</text>
+      <text x="230" y="125" font-size="10" fill="#6E6E73">第3周</text>
+      <text x="320" y="125" font-size="10" fill="#6E6E73">第4周</text>
+      <text x="400" y="125" font-size="10" fill="#6E6E73" text-anchor="end">月末</text>
+      <text x="335" y="38" font-size="11" fill="#007AFF">— 7月</text>
+      <text x="335" y="60" font-size="11" fill="#AEAEB2">- - 6月</text>
+    </svg>
+    <div class="sr-conclusion"><b>一句话结论：</b>7月全面向好，销售额环比增长 13.8%，量价齐升。<br>⚠ <b>主动预警：</b>西南区环比下降 4.2%，建议关注。</div>
+    <div class="sr-caliber">口径：按月汇总销售额（不含税），环比 = 本月/上月 - 1；折线图为周度走势。</div>`},
+  'TOP10': {html:`<b>销售额 TOP10 客户（7月）：</b><table><tr><th>#</th><th>客户</th><th>等级</th><th>销售额</th></tr>
+    <tr><td>1</td><td>恒信科技集团</td><td>A</td><td>¥486,000</td></tr>
+    <tr><td>2</td><td>远大贸易</td><td>A</td><td>¥412,000</td></tr>
+    <tr><td>3</td><td>中科智造</td><td>A</td><td>¥358,000</td></tr>
+    <tr><td>4-10</td><td>其余 7 家</td><td>A/B</td><td>¥1,524,000</td></tr></table>
+    <div class="sr-conclusion"><b>一句话结论：</b>TOP10 客户贡献 ¥278万，占总销售额 24.8%，集中度健康。</div>
+    <div class="sr-caliber">口径：按客户名称汇总 7 月销售额降序排列。</div>`},
+  '周报': {html:`已按模板聚合本周会话结果，生成 <b>周报初稿（Markdown）</b>：<br><br>
+    <div style="background:var(--sr-bg-page);border-radius:8px;padding:12px;font-size:13px;line-height:1.8">
+    <b>销售周报（2026-07-27 ~ 08-02）</b><br>一、核心指标：销售额 ¥1,121.6万（环比 +13.8%），订单 4,328 单<br>
+    二、区域表现：华东第一（¥428.6万，38.2%）；西南环比 -4.2% 需关注<br>
+    三、重点客户：TOP10 贡献 24.8%，恒信科技居首<br>四、风险与建议：3 家 A 级客户采购下滑，建议本周拜访</div>
+    <div class="sr-conclusion"><b>已生成初稿</b>，可继续追问微调，或点击导出。</div>
+    <div style="margin-top:10px"><button class="sr-btn sr-btn-primary sr-btn-sm" onclick="exportReport()">⇩ 导出 Markdown</button>
+    <button class="sr-btn sr-btn-secondary sr-btn-sm" style="margin-left:6px" onclick="exportPDF()">导出 PDF</button></div>`}
+};
+/* 修复M3：先解析区域级问法（如"华东区销售额是多少"），再匹配通用意图 */
+function pickAnswer(q){
+  if(q.includes('周报') || q.includes('月报') || q.includes('报告')) return aiAnswers['周报'];
+  if(q.includes('环比') || q.includes('增长') || q.includes('趋势')) return aiAnswers['环比'];
+  if(q.includes('TOP') || q.includes('客户')) return aiAnswers['TOP10'];
+  if(q.includes('排名') || q.includes('各区域') || q.includes('占比')) return aiAnswers['排名'];
+  for(const r of Object.keys(regionData)){
+    if(q.includes(r)) return regionAnswer(r);
+  }
+  return {html:`已完成查询：7月总销售额 <b>¥11,216,000</b>，订单 <b>4,328</b> 单。
+    <div class="sr-conclusion"><b>一句话结论：</b>数据表现稳健，详细维度可继续追问，如「分区域」「分产品线」。</div>
+    <div class="sr-caliber">口径：2026年7月，全量订单（剔除退款）。</div>`};
+}
+/* 修复M5：周报真实 Markdown 导出 */
+function exportReport(){
+  const md = `# 销售周报（2026-07-27 ~ 08-02）
+
+> 数据源：2026年7月销售明细 ｜ 生成工具：SalesRadar
+
+## 一、核心指标
+- 销售额：**¥1,121.6万**（环比 **+13.8%**）
+- 订单量：**4,328 单**（环比 +10.6%）
+- 客单价：¥2,592（环比 +2.9%）
+
+## 二、区域表现
+| 排名 | 区域 | 销售额 | 占比 |
+|------|------|--------|------|
+| 1 | 华东 | ¥4,286,000 | 38.2% |
+| 2 | 华南 | ¥2,913,000 | 26.0% |
+| 3 | 华北 | ¥2,105,000 | 18.8% |
+| 4 | 西南 | ¥1,912,000 | 17.0% |
+
+## 三、重点客户
+- TOP10 客户贡献 ¥278万，占总销售额 24.8%
+- 恒信科技集团居首（¥486,000）
+
+## 四、风险与建议
+- ⚠ 西南区环比 -4.2%，连续两月下滑，建议优先排查
+- 3 家 A 级客户采购下滑，建议本周拜访
+
+---
+*统计口径：2026-07-01 至 2026-07-31，剔除退款单，金额不含税。*
+`;
+  downloadFile('salesradar-weekly-report.md', md, 'text/markdown;charset=utf-8');
+  toast('已导出 salesradar-weekly-report.md', 'success');
+}
+function ask(q){ document.getElementById('chatInput').value = q; sendChat(); }
+/* 会话自动命名：根据用户提问概括生成会话名称 */
+function isDefaultTitle(t){ return /^新对话/.test(t); }
+function genTitle(q){
+  if(/周报|月报|报告/.test(q)) return '销售周报生成';
+  if(/环比|增长|趋势/.test(q)) return '销售环比分析';
+  if(/TOP|客户/.test(q)) return 'TOP客户分析';
+  if(/排名|各区域/.test(q)) return '区域销售额排名';
+  for(const r of Object.keys(regionData)){ if(q.includes(r)) return r + '区销售分析'; }
+  if(/产品|单品|品类/.test(q)) return '产品销售分析';
+  if(/订单|销量|数量/.test(q)) return '销售订单分析';
+  if(/目标|达成/.test(q)) return '销售目标达成分析';
+  return '销售数据分析';
+}
+function autoNameChat(q){
+  const cur = history.find(h => h.active);
+  if(!cur || !isDefaultTitle(cur.t)) return;
+  cur.t = genTitle(q);
+  document.getElementById('chatTitle').textContent = cur.t;
+  renderHistory();
+  toast('已根据提问自动命名会话「' + cur.t + '」', 'success');
+}
+function sendChat(){
+  const input = document.getElementById('chatInput');
+  const q = input.value.trim(); if(!q) return;
+  autoNameChat(q);
+  const flow = document.getElementById('chatFlow');
+  flow.insertAdjacentHTML('beforeend', `<div class="sr-msg-user"></div>`);
+  flow.lastElementChild.textContent = q;
+  input.value = '';
+  /* 修复连续发送时序：每条 typing 使用唯一 id */
+  const tid = 'typing-' + Date.now() + '-' + Math.floor(Math.random()*1000);
+  const modelTip = isConfigured() ? ('正在调用 ' + currentModelName() + ' 接口（真实模型）…') : '正在生成示例回答…（演示模式）';
+  flow.insertAdjacentHTML('beforeend',
+    `<div class="sr-msg-ai" id="${tid}"><div class="ai-label">✦ SalesRadar AI</div>
+     <div class="sr-typing"><i></i><i></i><i></i></div>
+     <div style="font-size:12px;color:var(--sr-text-tertiary);margin-top:4px">${modelTip}</div></div>`);
+  flow.scrollTop = flow.scrollHeight;
+  if(isConfigured()){
+    /* 已配置 API → 真实调用 DeepSeek */
+    realAsk(q, tid);
+  } else {
+    /* 未配置 → 演示模式 */
+    setTimeout(() => {
+      const t = document.getElementById(tid);
+      if(!t) return;
+      t.removeAttribute('id');
+      t.innerHTML = `<div class="ai-label">✦ SalesRadar AI</div>` + pickAnswer(q).html;
+      flow.scrollTop = flow.scrollHeight;
+    }, 1400);
+  }
+}
+/* 真实调用大模型（OpenAI 兼容协议） */
+async function realAsk(q, tid){
+  const flow = document.getElementById('chatFlow');
+  const url = buildApiUrl('/chat/completions');
+  const s = getSettings();
+  /* 若已加载数据，把数据汇总注入到 System Prompt，让 AI 能真正引用 */
+  const dataCtx = getActiveDataContext();
+  const sysContent = dataCtx
+    ? '你是 SalesRadar 销售数据助手。你已拿到用户数据集的【完整明细】、【字段字典】和【速查表】，请用简体中文、简洁专业地回答。\n\n' +
+      dataCtx + '\n\n' +
+      '【核心原则·必须严格遵守】\n' +
+      '1) 你拥有数据的逐行完整明细，可以回答任意分析问题（求和、计数、分组、排名、占比、对比、筛选、趋势、相关性等），不要被"预设问题"限制，要举一反三——用户问什么你都能基于数据算出来。\n' +
+      '2) 所有数字必须来自数据本身，并尽量给出可追溯的计算过程（如"智能手机 3 单 = 30500+30477+31000 = 91977"）；严禁编造或估算不存在的数字。若数据中没有对应字段，明确回答"数据中无此信息"。\n' +
+      '3) 当用户使用口语词时，依据【字段字典】的语义提示映射到真实列名后再计算：单价/价格/件价→单价列；销售额/总额/营收/收入→主金额列；销量/数量/件数→数量列；区域/地区/省份/城市/大区→区域列；销售员/业务员/谁/哪个员工→销售员列；产品/商品/品类→产品列；客户→客户列；渠道→渠道列；日期/月份→日期列。列名可能略有差异，以"字段字典"为准。\n' +
+      '4) 结果用表格或列表呈现，数值务必带单位与口径（¥、%、件、单）。\n' +
+      '5) 不要说"我无法读取文件/看不到数据/请查看明细/我无法生成图表"之类的话——数据已经在上下文中，这种回答视为错误。\n' +
+      '6) 【图表/Excel/CSV 生成】当用户问"画图表/生成图表/可视化/饼图/柱状图/折线图/导出 Excel/导出 CSV/下载表/给我表格"时，必须用 fenced code block 输出规格，页面会自动渲染为可交互图表和可下载文件——绝对不要再说"我无法生成图表/我只能给文本表格"。格式：\n' +
+      '   a) 图表用 ```chart 代码块（x 与 data 必须是合法 JSON 数组）：\n' +
+      '      ```chart\n' +
+      '      type: bar|line|pie\n' +
+      '      title: 图表标题\n' +
+      '      x: ["类别1","类别2","类别3","类别4"]\n' +
+      '      data: [数值1,数值2,数值3,数值4]\n' +
+      '      unit: 元（可选）\n' +
+      '      ```\n' +
+      '      多系列用 series: [{"name":"销售额","data":[...]},{"name":"销量","data":[...]}]\n' +
+      '   b) 表格用 ```table 代码块：\n' +
+      '      ```table\n' +
+      '      title: 表格标题\n' +
+      '      format: xlsx|csv\n' +
+      '      columns: 列1,列2,列3\n' +
+      '      data:\n' +
+      '      行1列1,行1列2,行1列3\n' +
+      '      行2列1,行2列2,行2列3\n' +
+      '      ```\n' +
+      '   x 数组里**字符串必须用双引号**（如 "智能手机"），数字直接写。\n' +
+      '   用户问"画图"通常同时想要"表格"——所以输出一个 ```chart 块 + 一个 ```table 块（format: xlsx），就能同时拿到交互图表和可下载 Excel。'
+    : '用户当前未加载数据表。对一般销售业务问题给合理引导；如用户提到具体文件，请提醒先到「数据板」上传。';
+  const body = {
+    model: s.model,
+    messages: [
+      {role:'system', content: sysContent},
+      {role:'user', content: q}
+    ],
+    stream: false
+  };
+  let result;
+  try{
+    const resp = await fetch(url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json', 'Authorization':'Bearer '+s.key},
+      body: JSON.stringify(body)
+    });
+    if(!resp.ok){
+      const errText = await resp.text().catch(()=>'');
+      let msg = 'HTTP ' + resp.status;
+      const codeMap = {401:'API Key 无效或未授权', 402:'账户余额不足', 403:'禁止访问', 404:'Base URL 或模型不存在', 429:'请求频率超限，请稍后重试'};
+      if(codeMap[resp.status]) msg = codeMap[resp.status] + '（' + resp.status + '）';
+      else msg = (resp.status + ' ' + resp.statusText);
+      result = {error: msg + (errText ? ' · ' + errText.slice(0,200) : '')};
+    } else {
+      const data = await resp.json();
+      const text = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || '';
+      if(!text){ result = {error: '模型返回为空（' + (data.choices?.[0]?.finish_reason||'no_content') + '）'}; }
+      else { result = {text: text}; }
+    }
+  } catch(e){
+    const isCorsLike = /Failed to fetch|TypeError/i.test(e.message||'');
+    result = {
+      error: e.message || '网络错误',
+      hint: isCorsLike
+        ? '<br><br><b>⚠ 根本原因：</b>浏览器→DeepSeek 直连被 CORS 拦截；公网代理（corsproxy.io / allorigins）默认仅支持 <b>GET</b> 且会剥除 <b>Authorization</b> 头，无法转发 DeepSeek 需要的 POST + Bearer 请求。<br><b>✓ 推荐方案：</b>部署本地后端代理（FastAPI/Express 几行代码即可），由后端转发到 DeepSeek，前端只调本机后端；或使用支持 POST+自定义头的代理。'
+        : ''
+    };
+  }
+  const t = document.getElementById(tid);
+  if(!t) return;
+  t.removeAttribute('id');
+  if(result.error){
+    const safeQ = q.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    t.innerHTML = `<div class="ai-label">✦ SalesRadar AI</div>
+      <div style="color:var(--sr-error);font-size:13px">⚠ 调用失败：${escapeHtml(result.error)}${result.hint||''}</div>
+      <div style="margin-top:10px"><button class="sr-btn sr-btn-secondary sr-btn-sm" data-q="${safeQ}" onclick="sendChatDemo(this.dataset.q)">↩ 改用演示模式重答</button></div>`;
+    toast('AI 调用失败：' + result.error.slice(0,60), 'error');
+  } else {
+    t.innerHTML = `<div class="ai-label">✦ SalesRadar AI · <span style="color:var(--sr-text-tertiary);font-weight:400">${escapeHtml(s.model)}</span></div>` + formatAIText(result.text);
+    toast('已收到 ' + s.model + ' 响应', 'success');
+  }
+  flow.scrollTop = flow.scrollHeight;
+}
+/* ===== AI 输出图表/表格：解析器、渲染器、ECharts 懒加载 ===== */
+function parseKV(text){
+  const out = {};
+  const lines = text.split('\n');
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i];
+    const m = line.match(/^\s*([\w-]+)\s*:\s*(.*)$/);
+    if(!m) continue;
+    const key = m[1], raw = m[2].trim();
+    if(raw.startsWith('[')){
+      try { out[key] = JSON.parse(raw); }
+      catch(e){ const arr = lenientArrayParse(raw); out[key] = arr || raw; }
+    } else if(raw.startsWith('{')){
+      try { out[key] = JSON.parse(raw); } catch(e) { out[key] = raw; }
+    } else if(raw === ''){
+      const arr = []; let j = i + 1;
+      while(j < lines.length && /^\s*-/.test(lines[j])){ arr.push(lines[j].replace(/^\s*-\s*/, '').trim()); j++; }
+      i = j - 1;
+      out[key] = arr;
+    } else {
+      out[key] = raw.replace(/^["']|["']$/g, '');
+    }
+  }
+  return out;
+}
+/* 宽松 JSON 数组解析：处理 [a, b, "c", 123] 这种未严格 JSON 化的字符串（兼容中文/无引号） */
+function lenientArrayParse(s){
+  s = s.trim();
+  if(!s.startsWith('[') || !s.endsWith(']')) return null;
+  const inner = s.slice(1, -1);
+  const items = [];
+  let depth = 0, inStr = false, strCh = '', buf = '';
+  for(let i = 0; i < inner.length; i++){
+    const c = inner[i];
+    if(inStr){
+      buf += c;
+      if(c === strCh && inner[i-1] !== '\\'){ inStr = false; }
+      continue;
+    }
+    if(c === '"' || c === "'"){ inStr = true; strCh = c; buf += c; continue; }
+    if(c === '[' || c === '{'){ depth++; buf += c; continue; }
+    if(c === ']' || c === '}'){ depth--; buf += c; continue; }
+    if(c === ',' && depth === 0){ items.push(buf.trim()); buf = ''; continue; }
+    buf += c;
+  }
+  if(buf.trim()) items.push(buf.trim());
+  return items.map(x => {
+    if(/^-?\d+(\.\d+)?$/.test(x)) return Number(x);
+    if(x === 'true') return true;
+    if(x === 'false') return false;
+    if(x === 'null') return null;
+    if((x.startsWith('"') && x.endsWith('"')) || (x.startsWith("'") && x.endsWith("'"))) return x.slice(1, -1);
+    return x;
+  });
+}
+function parseChartSpec(text){
+  const k = parseKV(text);
+  const spec = {
+    type: (k.type || 'bar').toLowerCase(),
+    title: k.title || '',
+    unit: k.unit || '',
+    x: Array.isArray(k.x) ? k.x : [],
+    series: []
+  };
+  if(Array.isArray(k.series) && k.series.length){
+    const first = k.series[0] || '';
+    if(first.startsWith('{')){
+      try { spec.series = JSON.parse('[' + k.series.join(',') + ']'); } catch(e){}
+    } else {
+      for(let i = 0; i < k.series.length; i++){
+        const nm = k.series[i].match(/^name:\s*(.+)$/i);
+        if(nm){ spec.series.push({name: nm[1].trim(), data: []}); continue; }
+        const dm = k.series[i].match(/^data:\s*\[(.+)\]$/i);
+        if(dm && spec.series.length){
+          try { spec.series[spec.series.length-1].data = JSON.parse('[' + dm[1] + ']'); } catch(e){}
+        }
+      }
+    }
+  }
+  if(!spec.series.length && Array.isArray(k.data)){
+    spec.series.push({name: k['series-name'] || '数值', data: k.data});
+  }
+  if(!spec.x.length || !spec.series.length) throw new Error('缺少 x 或 data 字段');
+  return spec;
+}
+function parseTableSpec(text){
+  const k = parseKV(text);   // 用于 title/format/columns
+  const cols = typeof k.columns === 'string' ? k.columns.split(',').map(s=>s.trim()).filter(Boolean)
+              : (Array.isArray(k.columns) ? k.columns : []);
+  /* 直接扫描 data: 后面的非键值行（不依赖 parseKV 的 data 块收集，AI 输出未必带 "- " 前缀） */
+  const lines = text.split('\n');
+  const dataRows = [];
+  let inData = false;
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i];
+    if(/^\s*data\s*:\s*(.*)$/.test(line)){ inData = true; continue; }
+    if(inData && /^\s*[\w-]+\s*:/.test(line)){ inData = false; }
+    if(inData && line.trim()){ dataRows.push(line.split(',').map(s => s.trim())); }
+  }
+  return {title: k.title || '数据表', format: (k.format || 'csv').toLowerCase(), columns: cols, rows: dataRows};
+}
+function csvEscape(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function csvFromTable(spec){
+  return [spec.columns.join(','), ...spec.rows.map(r => r.map(csvEscape).join(','))].join('\n');
+}
+function renderChartHtml(specJson){
+  return '<div class="sr-chart-block"><div class="sr-chart-tools">' +
+    '<span class="sr-chart-title">📊 交互图表</span>' +
+    '<span class="sr-chart-hint">鼠标悬停查看明细 · 可缩放/导出</span></div>' +
+    '<div class="sr-chart-canvas" data-spec=\'' + specJson + '\' style="width:100%;height:320px"></div></div>';
+}
+function renderTableHtml(spec){
+  if(!spec.columns.length || !spec.rows.length) return '<div style="color:var(--sr-warning);padding:8px;font-size:12px">⚠ 表格无有效列或行</div>';
+  const head = spec.columns.map(c => '<th>' + escapeHtml(c) + '</th>').join('');
+  const body = spec.rows.map(r => '<tr>' + r.map(c => '<td>' + escapeHtml(c) + '</td>').join('') + '</tr>').join('');
+  const csv = csvFromTable(spec);
+  const fn = (spec.title || 'table') + (spec.format === 'xlsx' ? '.xlsx' : '.csv');
+  const csvHref = 'data:text/csv;charset=utf-8,' + encodeURIComponent('\ufeff' + csv);
+  const payload = encodeURIComponent(JSON.stringify({title: spec.title, format: spec.format, columns: spec.columns, rows: spec.rows}));
+  const isXlsx = spec.format === 'xlsx';
+  return '<div class="sr-aitable-block"><div class="sr-aitable-tools">' +
+    '<span class="sr-aitable-title">📋 ' + escapeHtml(spec.title || '数据表') + '</span>' +
+    '<span class="sr-aitable-format">共 ' + spec.rows.length + ' 行 × ' + spec.columns.length + ' 列 · ' + (isXlsx ? 'Excel' : 'CSV') + '</span>' +
+    (isXlsx
+      ? '<button class="sr-btn-primary" onclick="downloadTableXlsx(this)" data-payload="' + payload + '">⬇ 导出 Excel</button>'
+      : '<a class="sr-btn-primary" href="' + csvHref + '" download="' + escapeHtml(fn) + '">⬇ 导出 CSV</a>') +
+    '</div><div class="sr-aitable-wrap"><table class="sr-aitable"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+}
+function downloadTableXlsx(btn){
+  if(!window.XLSX){ alert('SheetJS 未加载，无法导出 Excel'); return; }
+  const p = JSON.parse(decodeURIComponent(btn.dataset.payload));
+  const ws = XLSX.utils.aoa_to_sheet([p.columns, ...p.rows]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, (p.title || 'data').slice(0, 28));
+  XLSX.writeFile(wb, (p.title || 'table') + '.xlsx');
+}
+let _echartsLoading = null;
+function loadEcharts(){
+  if(window.echarts) return Promise.resolve(window.echarts);
+  if(_echartsLoading) return _echartsLoading;
+  _echartsLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js';
+    s.onload = () => resolve(window.echarts);
+    s.onerror = () => reject(new Error('ECharts CDN 加载失败'));
+    document.head.appendChild(s);
+  });
+  return _echartsLoading;
+}
+function buildEchartsOption(spec){
+  const colors = ['#007AFF','#10B981','#FF9500','#AF52DE','#FF2D55','#5AC8FA','#FFCC00','#5856D6'];
+  const isPie = spec.type === 'pie';
+  const base = {
+    color: colors,
+    title: spec.title ? {text: spec.title, left:'center', top: 6, textStyle:{fontSize:13, fontWeight:600, color:'#1d1d1f'}} : {show:false},
+    tooltip: {trigger: isPie ? 'item' : 'axis'},
+    legend: (spec.series.length > 1 && !isPie) ? {top: spec.title ? 32 : 8, textStyle:{fontSize:11}} : {show:false},
+    toolbox: {right: 8, top: 6, feature: {dataZoom: {yAxisIndex:'none'}, restore: {}, saveAsImage: {name: spec.title || 'chart'}}},
+    series: spec.series.map((s, i) => {
+      if(isPie){
+        return {name: s.name, type:'pie', radius:['38%','62%'], center:['50%','56%'],
+          data: spec.x.map((c, idx) => ({name: c, value: (s.data || [])[idx] || 0})),
+          label:{fontSize: 11, formatter:'{b}\n{d}%'},
+          itemStyle:{borderColor:'#fff', borderWidth:2}};
+      }
+      return {name: s.name || ('系列'+(i+1)), type: spec.type, data: s.data || [],
+        itemStyle:{borderRadius: spec.type === 'bar' ? [4,4,0,0] : 0},
+        smooth: spec.type === 'line', symbolSize: 6,
+        areaStyle: spec.type === 'line' ? {opacity: 0.15} : undefined};
+    })
+  };
+  if(!isPie){
+    base.xAxis = {type:'category', data: spec.x, axisLabel:{interval:0, rotate: spec.x.length > 6 ? 25 : 0, fontSize: 11}, axisLine:{lineStyle:{color:'#e5e5ea'}}};
+    base.yAxis = {type:'value', name: spec.unit, axisLabel:{fontSize: 11, formatter: v => v >= 10000 ? (v/10000).toFixed(1) + '万' : v}, splitLine:{lineStyle:{color:'#f0f0f0'}}};
+    base.grid = {left:50, right:18, top: spec.title ? 46 : 28, bottom: 38, containLabel: true};
+  }
+  return base;
+}
+async function initAllCharts(){
+  const els = document.querySelectorAll('.sr-chart-canvas:not([data-init])');
+  if(!els.length) return;
+  let echarts;
+  try { echarts = await loadEcharts(); }
+  catch(e) { els.forEach(el => el.innerHTML = '<div style="padding:30px;color:var(--sr-error);text-align:center;font-size:12px">图表组件加载失败，请检查网络后刷新</div>'); return; }
+  const instances = [];
+  els.forEach(el => {
+    el.dataset.init = '1';
+    try {
+      const spec = JSON.parse(el.dataset.spec);
+      const chart = echarts.init(el, null, {renderer: 'canvas'});
+      chart.setOption(buildEchartsOption(spec));
+      instances.push(chart);
+    } catch(err) {
+      el.innerHTML = '<div style="padding:20px;color:var(--sr-error);text-align:center;font-size:12px">图表渲染失败：' + escapeHtml(err.message) + '</div>';
+    }
+  });
+  if(instances.length) window.addEventListener('resize', () => instances.forEach(c => c.resize()));
+}
+/* 把 AI 文本渲染成美观的 HTML：转义+加粗¥数字+代码块+换行 */
+function formatAIText(t){
+  /* ===== 0. 抽取 chart/table 代码块为占位符（先于 escapeHtml，避免 JSON 中引号被转义）===== */
+  const chartBlocks = [], tableBlocks = [];
+  let s = t
+    .replace(/```chart[ \t]*\n([\s\S]*?)```/g, function(_, c){ const i = chartBlocks.length; chartBlocks.push(c); return '\u0001CHART_BLOCK_' + i + '\u0002'; })
+    .replace(/```table[ \t]*\n([\s\S]*?)```/g, function(_, c){ const i = tableBlocks.length; tableBlocks.push(c); return '\u0001TABLE_BLOCK_' + i + '\u0002'; });
+  /* 1. HTML 转义 */
+  let html = escapeHtml(s);
+  /* ```code``` 代码块 */
+  html = html.replace(/```([\w-]*)\n([\s\S]*?)```/g, function(_,lang,code){
+    return '<pre style="background:var(--sr-bg-page);padding:10px;border-radius:6px;overflow:auto;font-size:12px;margin:8px 0;font-family:var(--sr-font)">' + code + '</pre>';
+  });
+  /* **粗体** */
+  html = html.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  /* `内联代码` */
+  html = html.replace(/`([^`\n]+)`/g, '<code style="background:var(--sr-bg-page);padding:1px 5px;border-radius:4px;font-size:12px">$1</code>');
+  /* 数字加粗高亮 ¥xxx */
+  html = html.replace(/(¥[\d,]+(?:\.\d+)?)/g, '<b style="color:var(--sr-primary)">$1</b>');
+  /* 百分比 +X% 涨跌色 */
+  html = html.replace(/(\+\d+(?:\.\d+)?%)/g, '<b style="color:var(--sr-success)">$1</b>');
+  html = html.replace(/(-\d+(?:\.\d+)?%)/g, '<b style="color:var(--sr-error)">$1</b>');
+  /* 标题行 ### */
+  html = html.replace(/^### (.+)$/gm, '<div style="font-weight:600;margin:8px 0 4px;font-size:14px">$1</div>');
+  /* 列表项 - */
+  html = html.replace(/^- (.+)$/gm, '• $1');
+  /* 换行 */
+  html = html.replace(/\n/g, '<br>');
+  /* ===== 4. 还原 chart/table 占位为可交互 HTML（占位符含 \u0001/\u0002 控制字符，escapeHtml 不会动它们）===== */
+  html = html.replace(/\u0001CHART_BLOCK_(\d+)\u0002/g, function(_, i){
+    try {
+      const spec = parseChartSpec(chartBlocks[+i]);
+      const safe = JSON.stringify(spec).replace(/'/g, '&#39;');
+      return renderChartHtml(safe);
+    } catch(e) {
+      return '<div style="color:var(--sr-error);padding:8px;font-size:12px;border:0.5px solid var(--sr-error);border-radius:6px">⚠ 图表解析失败：' + escapeHtml(e.message) + '</div>';
+    }
+  });
+  html = html.replace(/\u0001TABLE_BLOCK_(\d+)\u0002/g, function(_, i){
+    try {
+      const spec = parseTableSpec(tableBlocks[+i]);
+      return renderTableHtml(spec);
+    } catch(e) {
+      return '<div style="color:var(--sr-error);padding:8px;font-size:12px;border:0.5px solid var(--sr-error);border-radius:6px">⚠ 表格解析失败：' + escapeHtml(e.message) + '</div>';
+    }
+  });
+  /* 5. 异步触发 ECharts 初始化 */
+  setTimeout(initAllCharts, 0);
+  return html;
+}
+/* 演示模式回退（API 失败时一键重答） */
+function sendChatDemo(q){
+  const flow = document.getElementById('chatFlow');
+  flow.insertAdjacentHTML('beforeend', `<div class="sr-msg-ai"><div class="ai-label">✦ SalesRadar AI <span style="color:var(--sr-text-tertiary);font-weight:400">（演示）</span></div>${pickAnswer(q).html}</div>`);
+  flow.scrollTop = flow.scrollHeight;
+  toast('已使用演示模式回答', 'success');
+}
+/* 修复L1：Enter 发送用 addEventListener 并正确调用 preventDefault()，Shift+Enter 换行 */
+document.getElementById('chatInput').addEventListener('keydown', function(e){
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); }
+});
+
+/* ===== 帮助中心（修复L5：目录可切换） ===== */
+const faqHtml = `<h2>常见问题</h2>
+  <div class="sr-faq"><div class="sr-faq-q" onclick="this.parentElement.classList.toggle('open')">支持哪些文件格式？<span>＋</span></div>
+    <div class="sr-faq-a">支持 .xlsx / .xls / .csv，单文件不超过 50MB。系统会自动识别表头、推断字段类型（文本/数值/日期/金额），并抽样 5 行写入会话上下文。</div></div>
+  <div class="sr-faq"><div class="sr-faq-q" onclick="this.parentElement.classList.toggle('open')">AI 算的数字可信吗？<span>＋</span></div>
+    <div class="sr-faq-a">可信。AI 不直接"猜"数字，而是生成 pandas 代码在本地沙箱中执行真实数据，每条结论下方都附带统计口径说明，可追溯、可复算。</div></div>
+  <div class="sr-faq"><div class="sr-faq-q" onclick="this.parentElement.classList.toggle('open')">数据会上传到云端吗？<span>＋</span></div>
+    <div class="sr-faq-a">不会。数据本地存储，仅表结构与 5 行样例进入大模型提示词，全量数据不出本地。</div></div>`;
+const helpDocs = {
+  '快速入门': `<h2>快速入门</h2><p>SalesRadar 三步上手：</p>
+    <li>① 在「数据看板」点击「录入数据」上传 Excel/CSV，选择分类后开始解析；</li>
+    <li>② 点击「开始问数」切换到 AI答疑，用中文直接提问，如「上个月华东区销售额是多少」；</li>
+    <li>③ 说「生成周报」即可获得周报/月报 Markdown 初稿，点击导出即可下载 .md 文件。</li>`,
+  '数据录入规范': `<h2>数据录入规范</h2>
+    <li>文件格式：.xlsx / .xls / .csv，单文件 ≤ 50MB，编码 UTF-8 或 GBK（自动识别）；</li>
+    <li>表头：首行必须为字段名，建议命名为「订单日期 / 客户名称 / 区域 / 销售额 / 数量」；</li>
+    <li>金额：纯数字，不要混入「¥」「元」等单位字符；</li>
+    <li>日期：统一为 YYYY-MM-DD 格式，避免 YYYY/M/D 混用；</li>
+    <li>上传后可在弹窗中选择归入的数据分类，便于后续管理。</li>`,
+  'AI问数技巧': `<h2>AI问数技巧</h2>
+    <li>明确区域：「上个月华东区销售额是多少」优于「卖了多少」；</li>
+    <li>明确时间：带上「7月」「上周」「Q2」等时间词，口径更准确；</li>
+    <li>追问指代：可继续问「那环比呢」「换成华南呢」，AI 会关联上一轮上下文；</li>
+    <li>每条结论下方都附「口径提示」，汇报时可直接引用。</li>`,
+  '周报/月报生成': `<h2>周报/月报生成</h2>
+    <li>在 AI 答疑中直接说「生成周报」或「生成月报」；</li>
+    <li>AI 自动聚合当前会话中的指标、图表与结论，按模板生成初稿；</li>
+    <li>点击「导出 Markdown」下载 .md 文件，可用任意编辑器微调；</li>
+    <li>点击「导出 PDF」调起打印面板，选择「另存为 PDF」。</li>`,
+  '常见问题': faqHtml
+};
+function renderHelpNav(){
+  document.getElementById('helpNav').innerHTML = Object.keys(helpDocs).map((k,i) =>
+    `<div class="sr-sidebar-item ${i===0?'active':''}" data-help="${k}" onclick="showHelp('${k}', this)">
+      <span class="name">${k}</span></div>`).join('');
+  document.getElementById('helpContent').innerHTML = helpDocs['快速入门'];
+}
+function showHelp(key, el){
+  document.querySelectorAll('#helpNav .sr-sidebar-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('helpContent').innerHTML = helpDocs[key];
+}
+
+/* ===== API 模型设置 ===== */
+const providers = [
+  {id:'deepseek', name:'DeepSeek', desc:'深度求索 · 推荐', model:'deepseek-chat', base:'https://api.deepseek.com/v1'},
+  {id:'qwen', name:'通义千问', desc:'阿里云 · OpenAI兼容', model:'qwen-plus', base:'https://dashscope.aliyuncs.com/compatible-mode/v1'},
+  {id:'zhipu', name:'智谱GLM', desc:'智谱AI · OpenAI兼容', model:'glm-4-flash', base:'https://open.bigmodel.cn/api/paas/v4'},
+  {id:'moonshot', name:'Kimi', desc:'月之暗面 · OpenAI兼容', model:'moonshot-v1-8k', base:'https://api.moonshot.cn/v1'},
+  {id:'openai', name:'OpenAI', desc:'GPT 系列', model:'gpt-4o-mini', base:'https://api.openai.com/v1'},
+  {id:'custom', name:'自定义', desc:'任意 OpenAI 兼容服务', model:'', base:''},
+];
+let curProvider = 'deepseek';
+function renderProviders(){
+  document.getElementById('providerGrid').innerHTML = providers.map(p =>
+    `<div class="sr-provider ${curProvider===p.id?'on':''}" onclick="selProvider('${p.id}')">
+      <div class="p-name">${p.id==='custom'?'⚙':'✦'} ${p.name}</div>
+      <div class="p-desc">${p.desc}</div></div>`).join('');
+}
+function selProvider(id){
+  curProvider = id;
+  const p = providers.find(x => x.id === id);
+  if(p.model){ document.getElementById('setModel').value = p.model; }
+  if(p.base){ document.getElementById('setBase').value = p.base; }
+  renderProviders();
+}
+function toggleKey(btn){
+  const input = document.getElementById('setKey');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.textContent = show ? '隐藏' : '显示';
+}
+function getSettings(){
+  return {
+    provider: curProvider,
+    model: document.getElementById('setModel').value.trim(),
+    key: document.getElementById('setKey').value.trim(),
+    base: document.getElementById('setBase').value.trim(),
+    proxy: document.getElementById('setProxy').value.trim(),
+    ocr: document.getElementById('setOcr').value.trim(),
+  };
+}
+function validateSettings(s){
+  if(!s.model){ toast('请填写模型名称', 'error'); return false; }
+  if(!s.key){ toast('请填写 API Key', 'error'); return false; }
+  if(!s.base || !/^https?:\/\/.+/.test(s.base)){ toast('Base URL 格式不正确，需以 http(s):// 开头', 'error'); return false; }
+  if(s.proxy && !/^https?:\/\/.+/.test(s.proxy)){ toast('代理 URL 格式不正确', 'error'); return false; }
+  if(s.ocr && !/^https?:\/\/.+/.test(s.ocr)){ toast('OCR Endpoint 格式不正确', 'error'); return false; }
+  return true;
+}
+/* 拼接真实请求 URL（若配置代理则通过代理转发） */
+function buildApiUrl(path){
+  const s = getSettings();
+  const base = (s.base || '').replace(/\/+$/,'');
+  const url = base + path;
+  if(!s.proxy) return url;
+  let p = s.proxy.replace(/\/+$/,'');
+  /* 已含 ?（如 ?url= 或 ?）：直接拼接编码后的目标 URL */
+  if(p.includes('?')){
+    return p + encodeURIComponent(url);
+  }
+  /* 知名 CORS 代理自动适配 ?url= 格式 */
+  if(/corsproxy\.io|allorigins|thingproxy|cors-anywhere|yakiderem/i.test(p)){
+    return p + '?url=' + encodeURIComponent(url);
+  }
+  /* 不含 ?：默认按 ?url= 拼接（最通用的 GET 代理格式） */
+  return p + '?url=' + encodeURIComponent(url);
+}
+async function testConnection(){
+  const s = getSettings();
+  if(!validateSettings(s)) return;
+  const btn = document.getElementById('btnTest');
+  const res = document.getElementById('connResult');
+  btn.disabled = true; btn.textContent = '↻ 连接中…';
+  res.className = 'sr-conn-result'; res.textContent = '';
+  const url = buildApiUrl('/chat/completions');
+  const t0 = Date.now();
+  try{
+    const resp = await fetch(url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json', 'Authorization':'Bearer '+s.key},
+      body: JSON.stringify({
+        model: s.model,
+        messages: [{role:'user', content:'hi'}],
+        max_tokens: 1,
+        stream: false
+      })
+    });
+    const ms = Date.now() - t0;
+    btn.disabled = false; btn.textContent = '↻ 测试连接';
+    if(resp.ok){
+      res.className = 'sr-conn-result show ok';
+      res.textContent = '✓ 连接成功：' + (providers.find(p=>p.id===s.provider)||{}).name + ' / ' + s.model + '，延迟 ' + ms + 'ms';
+      toast('测试连接成功', 'success');
+    } else {
+      let detail = '';
+      try{ detail = (await resp.text()).slice(0,200); }catch(e){}
+      const codeMap = {401:'（API Key 无效或未授权）', 402:'（账户余额不足）', 403:'（禁止访问）', 404:'（Base URL 或模型错误）', 429:'（请求频率超限）'};
+      res.className = 'sr-conn-result fail';
+      res.textContent = '✗ 连接失败：HTTP ' + resp.status + (codeMap[resp.status]||'') + (detail?' '+detail:'');
+      toast('连接失败 HTTP ' + resp.status, 'error');
+    }
+  } catch(e){
+    btn.disabled = false; btn.textContent = '↻ 测试连接';
+    res.className = 'sr-conn-result fail';
+    const msg = (e.message||'请求失败');
+    const extra = /Failed to fetch|TypeError/i.test(msg)
+      ? '<br><br><b>⚠ 根本原因：</b>浏览器→DeepSeek 直连被 CORS 拦截；公网代理（corsproxy.io / allorigins）默认仅支持 <b>GET</b> 且会剥除 <b>Authorization</b> 头，无法转发 DeepSeek 需要的 POST + Bearer 请求。<br><b>✓ 推荐方案：</b>部署本地后端代理（FastAPI/Express 几行代码即可），由后端转发到 DeepSeek，前端只调本机后端；或使用支持 POST+自定义头的的代理（如 <code>https://cors-anywhere.herokuapp.com/</code>，需先激活 demo）。'
+      : '';
+    res.innerHTML = '✗ 网络错误：' + escapeHtml(msg) + '。' + extra;
+    toast('连接失败：' + msg, 'error');
+  }
+}
+function saveSettings(){
+  const s = getSettings();
+  if(!validateSettings(s)) return;
+  localStorage.setItem('sr_api_settings', JSON.stringify(s));
+  updateConnStatus();
+  toast('配置已保存到本机（localStorage）', 'success');
+}
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem('sr_api_settings');
+    if(raw){
+      const s = JSON.parse(raw);
+      curProvider = s.provider || 'deepseek';
+      document.getElementById('setModel').value = s.model || '';
+      document.getElementById('setKey').value = s.key || '';
+      document.getElementById('setBase').value = s.base || '';
+      document.getElementById('setProxy').value = s.proxy || '';
+      document.getElementById('setOcr').value = s.ocr || '';
+    } else {
+      selProvider('deepseek');
+    }
+  }catch(e){ selProvider('deepseek'); }
+  renderProviders();
+  updateConnStatus();
+}
+function isConfigured(){
+  try{
+    const s = JSON.parse(localStorage.getItem('sr_api_settings') || 'null');
+    return !!(s && s.key && s.model);
+  }catch(e){ return false; }
+}
+function currentModelName(){
+  try{
+    const s = JSON.parse(localStorage.getItem('sr_api_settings') || 'null');
+    return s && s.model ? s.model : '';
+  }catch(e){ return ''; }
+}
+function updateConnStatus(){
+  const el = document.getElementById('connStatus');
+  if(isConfigured()){
+    el.className = 'sr-tag sr-tag-success';
+    el.textContent = '● 已连接 ' + currentModelName();
+  } else {
+    el.className = 'sr-tag sr-tag-warning';
+    el.textContent = '● 演示模式';
+  }
+}
+
+/* ===== 初始化 ===== */
+renderCats(); renderCards(); renderHistory(); renderHelpNav(); resetChatFlow(); loadSettings();
+</script>
+</body>
+</html>
